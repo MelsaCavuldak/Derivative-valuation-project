@@ -68,10 +68,10 @@ Requirements: C++20 compiler with OpenMP, CMake ≥ 3.16, Python 3 (`requirement
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ./build/test_pricers && ./build/test_sobol   # unit tests
-./reproduce.sh                               # full study: experiments, tables, notebooks, paper
+./run_all.sh                                 # 3-currency study
+./run_extended_analysis.sh                   # validation, stress and dimension studies
 ```
 
-`run_all.sh` runs the 3-currency study and `run_extended_analysis.sh` the validation, stress and dimension studies.
 
 ## Limitations
 
