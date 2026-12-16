@@ -4,7 +4,7 @@
 
 Fast and reliable repricing of derivatives inside counterparty-risk simulations: a C++ study that compares a neural-network pricer with classical numerical methods, at equal accuracy on the risk metrics that matter (EE, PFE, EEPE, CVA).
 
-📄 Paper: [English](report/Derivative_Valuation_Project.pdf) · [Français](report/Valorisation_des_produits_derives.pdf)
+📄 Paper: [Derivative_Valuation_Project.pdf](report/Derivative_Valuation_Project.pdf)
 📓 Notebooks: [`notebooks/`](notebooks/)
 
 ---
@@ -57,7 +57,7 @@ python/        ECB calibration, plots, tables and notebook generation
 config/        market scenarios (base, stress, historical)
 data/          ECB reference rates
 notebooks/     complete study and thematic notebooks
-report/        papers (EN / FR) and LaTeX sources
+report/        paper (PDF) and LaTeX sources
 out/, figures/ results and figures
 ```
 
@@ -68,7 +68,7 @@ Requirements: C++20 compiler with OpenMP, CMake ≥ 3.16, Python 3 (`requirement
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j
 ./build/test_pricers && ./build/test_sobol   # unit tests
-./reproduce.sh                               # full study: experiments, tables, notebooks, papers
+./reproduce.sh                               # full study: experiments, tables, notebooks, paper
 ```
 
 `run_all.sh` runs the 3-currency study and `run_extended_analysis.sh` the validation, stress and dimension studies.

@@ -20,12 +20,10 @@ python3 python/calibrate_ecb.py --csv "$tmp/eurofxref-hist.csv"
 ./run_extended_analysis.sh
 # 4. tables, notebook, paper
 python3 python/make_report_tables.py
-python3 python/translate_tables_fr.py
 python3 python/make_notebook.py
 jupyter nbconvert --to notebook --execute --inplace notebooks/*.ipynb
-(cd report && for f in nnxva_paper nnxva_article_fr; do
+(cd report && for f in nnxva_paper; do
    pdflatex -interaction=nonstopmode $f >/dev/null && bibtex $f >/dev/null \
    && pdflatex -interaction=nonstopmode $f >/dev/null && pdflatex -interaction=nonstopmode $f >/dev/null; done)
 mv report/nnxva_paper.pdf report/Derivative_Valuation_Project.pdf
-mv report/nnxva_article_fr.pdf report/Valorisation_des_produits_derives.pdf
-echo "done: report/Derivative_Valuation_Project.pdf (EN), report/Valorisation_des_produits_derives.pdf (FR), notebooks/"
+echo "done: report/Derivative_Valuation_Project.pdf, notebooks/"
