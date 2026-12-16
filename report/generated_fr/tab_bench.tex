@@ -1,0 +1,23 @@
+\begin{tabular}{lrrr}
+\toprule
+Pricer (états du domaine calme) & $\mu$s / prix & RMSE & erreur abs.\ max \\
+\midrule
+MC imbriqué, $N$ = 250 & 9{,}47 & 1{,}6e-03 & 1{,}1e-02 \\
+MC imbriqué, $N$ = 1000 & 37{,}88 & 8{,}0e-04 & 5{,}2e-03 \\
+MC imbriqué, $N$ = 4000 & 161{,}01 & 4{,}0e-04 & 2{,}9e-03 \\
+MC imbriqué, $N$ = 16000 & 735{,}87 & 1{,}9e-04 & 1{,}2e-03 \\
+MC imbriqué, $N$ = 64000 & 2666{,}91 & 1{,}0e-04 & 5{,}5e-04 \\
+MC + VC géométrique, $N$ = 64 & 2{,}77 & 8{,}1e-04 & 4{,}9e-03 \\
+MC + VC géométrique, $N$ = 250 & 10{,}51 & 3{,}7e-04 & 2{,}6e-03 \\
+MC + VC géométrique, $N$ = 1000 & 41{,}77 & 2{,}0e-04 & 1{,}3e-03 \\
+MC + VC géométrique, $N$ = 4000 & 166{,}94 & 1{,}0e-04 & 7{,}7e-04 \\
+Quadrature conditionnelle, $n^2$, $n$ = 6 & 2{,}04 & 1{,}6e-04 & 1{,}8e-03 \\
+Quadrature conditionnelle, $n^2$, $n$ = 8 & 3{,}50 & 9{,}2e-05 & 1{,}2e-03 \\
+Quadrature conditionnelle, $n^2$, $n$ = 12 & 7{,}53 & 3{,}7e-05 & 5{,}4e-04 \\
+Quadrature conditionnelle, $n^2$, $n$ = 16 & 13{,}53 & 1{,}9e-05 & 3{,}1e-04 \\
+Quadrature conditionnelle, $n^2$, $n$ = 24 & 28{,}69 & 7{,}5e-06 & 1{,}2e-04 \\
+MLP, scalaire, double & 3{,}85 & 1{,}1e-04 & 1{,}6e-03 \\
+MLP, par lots, float32 & 1{,}31 & 1{,}0e-04 & 1{,}6e-03 \\
+Vanille Garman--Kohlhagen (pour l'échelle) & 0{,}02 & 0{,}0e+00 & 0{,}0e+00 \\
+\bottomrule
+\end{tabular}

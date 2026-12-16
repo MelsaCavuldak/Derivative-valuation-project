@@ -1,0 +1,2 @@
+n,tag,n_train,epochs,t_gen_s,t_fit_s,val_rmse
+5,1m,1000000,60,56.5724,179.087,1.65401e-05

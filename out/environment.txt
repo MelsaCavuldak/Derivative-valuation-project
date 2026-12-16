@@ -1,0 +1,8 @@
+date: 2026-12-12T02:07:51Z
+Linux 6.18.44-fc-v1607
+CPU(s):                                  4
+Model name:                              Intel(R) Xeon(R) Processor @ 2.10GHz
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+python 3.13.18 numpy 2.5.3 pandas 3.0.5 matplotlib 3.11.2
+088d71d10bcc39214ff4639021061e378b80c562e96a27af96fcf076e67791a1  data/eurofxref-hist.zip

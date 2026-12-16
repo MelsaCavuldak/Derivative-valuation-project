@@ -1,0 +1,19 @@
+[calm] training set 500000 states x 4000 MC paths in 21.2s
+  epoch   0  train RMSE 8.503e-03  val RMSE 2.306e-03
+  epoch   5  train RMSE 9.133e-04  val RMSE 1.426e-03
+  epoch  10  train RMSE 7.224e-04  val RMSE 5.283e-04
+  epoch  15  train RMSE 6.348e-04  val RMSE 5.330e-04
+  epoch  20  train RMSE 5.688e-04  val RMSE 7.391e-04
+  epoch  25  train RMSE 5.495e-04  val RMSE 4.044e-04
+  epoch  30  train RMSE 5.270e-04  val RMSE 4.347e-04
+  epoch  35  train RMSE 4.926e-04  val RMSE 3.572e-04
+  epoch  40  train RMSE 4.773e-04  val RMSE 2.950e-04
+  epoch  45  train RMSE 4.620e-04  val RMSE 2.527e-04
+  epoch  50  train RMSE 4.414e-04  val RMSE 2.641e-04
+  epoch  55  train RMSE 4.299e-04  val RMSE 1.882e-04
+  epoch  60  train RMSE 4.191e-04  val RMSE 1.776e-04
+  epoch  65  train RMSE 4.110e-04  val RMSE 1.783e-04
+  epoch  70  train RMSE 4.052e-04  val RMSE 1.172e-04
+  epoch  75  train RMSE 4.016e-04  val RMSE 9.645e-05
+  epoch  79  train RMSE 4.005e-04  val RMSE 9.921e-05
+[calm] training 123.4s, 9153 parameters

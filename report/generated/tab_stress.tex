@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & Ref.\ CVA & \multicolumn{2}{c}{MLP calm} & \multicolumn{2}{c}{Hybrid calm} & MLP wide & Hybrid wide \\
+Scenario & (USD) & $\Delta$CVA & time & f.b.\ / $\Delta$CVA & time & $\Delta$CVA & f.b.\ / $\Delta$CVA \\
+\midrule
+Base & 4\,170 & +7.5 & 0.11\,s & 0.0\% / +7.52 & 0.11\,s & +14.8 & 1.5\% / +19.5 \\
+Spots only & 1\,740 & +0.6 & 0.09\,s & 10.1\% / +1.38 & 0.23\,s & +9.1 & 10.5\% / +11.2 \\
+FX (spots+vols+corr.) & 6\,823 & +147.3 & 0.13\,s & 100.0\% / +0.01 & 1.10\,s & +15.0 & 3.0\% / +15.6 \\
+Spread only & 10\,083 & +18.1 & 0.13\,s & 0.0\% / +18.14 & 0.14\,s & +34.7 & 1.5\% / +46.1 \\
+Joint & 16\,468 & +360.4 & 0.11\,s & 100.0\% / +0.03 & 1.10\,s & +36.9 & 3.0\% / +38.2 \\
+\bottomrule
+\end{tabular}

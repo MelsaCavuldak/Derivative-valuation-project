@@ -1,0 +1,2 @@
+domain,n_train,n_inner,epochs,t_gen_s,t_fit_s,n_params,val_rmse
+calm,500000,4000,80,21.9592,123.254,9153,8.61172e-05

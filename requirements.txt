@@ -1,0 +1,7 @@
+# versions used for the published results
+numpy==2.5.3
+pandas==3.0.5
+matplotlib==3.11.2
+nbformat
+nbconvert
+jupyter

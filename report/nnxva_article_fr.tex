@@ -1,0 +1,225 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=1.8cm,columnsep=0.65cm]{geometry}
+\usepackage{dblfloatfix}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.8}\setcounter{dbltopnumber}{3}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{natbib}
+\graphicspath{{../figures/}}
+\input{generated_fr/macros.tex}
+\newtheorem{proposition}{Proposition}
+\captionsetup{font=small,labelfont=bf}
+
+\title{Pricing rapide pour l'exposition de contrepartie :\\ proxys neuronaux contre méthodes numériques classiques sur un netting set de paniers de change}
+\author{Melsa Cavuldak}
+\date{Décembre 2026}
+
+\begin{document}
+\twocolumn[{%
+\maketitle
+\begin{center}\begin{minipage}{0.88\textwidth}\small
+\textbf{Résumé.} Les mesures d'exposition de contrepartie (EE, PFE, EEPE) et la CVA imposent de revaloriser chaque transaction d'un netting set sur chaque scénario Monte Carlo et à chaque date future. Pour les produits sans formule fermée, cette revalorisation domine le calcul, d'où l'intérêt des proxys de pricing par réseaux de neurones. Nous posons une question étroite et testable : \emph{à précision égale sur les mesures de risque finales, quel pricer est le plus rapide, et dans quel régime cesse-t-il d'être fiable ?} Sur un netting set composé de calls de change vendus et d'un call acheté sur un panier de devises, tous les pricers revalorisent les mêmes scénarios extérieurs : Monte Carlo imbriqué, Monte Carlo avec le panier géométrique comme variable de contrôle, quasi-Monte Carlo randomisé (Sobol') avec variable de contrôle ou conditionnement, conditionnement exact avec quadrature de Gauss--Hermite, et un perceptron multicouche entraîné en C++, plus un pricer hybride qui se replie sur la quadrature hors du domaine validé. Avec trois devises, le réseau est environ \nnVsMcFourK{} fois plus rapide que le Monte Carlo imbriqué à 4\,000 tirages internes, mais une quadrature conditionnelle d'ordre faible est aussi rapide et bien plus précise ; l'erreur du réseau est dominée par l'aléa d'entraînement (son biais de CVA va de \seedCVAmin{} à \seedCVAmax{} USD selon trois graines d'entraînement). Un stress historique calibré sur les taux de référence de la BCE (volatilités et corrélations réalisées, février--avril 2020 contre la même fenêtre de 2019) montre qu'un réseau entraîné sur des paramètres calmes se trompe de \hjNNcalm\,\% sur la CVA hors de son domaine ; la règle hybride détecte tous ces états, au prix du gain de vitesse. En passant à 5 et 10 devises, face à un pricer RQMC vectorisé avec variable de contrôle, le réseau est plus lent à la tolérance de 1\,\% dans toutes les dimensions, et à 0{,}1\,\% pour cinq devises. Il n'est plus rapide qu'à 0{,}1\,\% pour trois devises (\spnThreeTenth$\times$ face à la quadrature conditionnelle) et pour dix devises (\spnTenTenth$\times$ face au RQMC+VC à 512 points) ; son coût d'entraînement y est remboursé après environ \benThreeTenth{} et \benTenTenth{} calculs, et à dix devises sa pire erreur est tout juste sous la tolérance (\nnTenWorst\,\%). Le croisement existe, mais il est étroit et fragile ; nous publions chaque point des courbes temps--erreur.
+\end{minipage}\end{center}\vspace{1.2em}}]
+
+\section{Introduction}
+Le risque de crédit de contrepartie en modèle interne et la CVA reposent tous deux sur un calcul imbriqué : une simulation extérieure des facteurs de risque puis, à chaque date de simulation, une valorisation du netting set. Avec $P$ trajectoires extérieures, $K$ dates et un produit valorisé par un Monte Carlo interne de $N$ tirages, le coût est en $O(PKN)$, et le bruit de prix biaise l'exposition à la hausse (section~\ref{sec:jensen}). Les proxys d'apprentissage automatique qui reproduisent un pricer de référence sont un sujet de recherche actif \citep{huge2020differential}, mais un proxy n'est utile que s'il bat la \emph{meilleure} alternative classique à la précision dont le gestionnaire des risques a besoin, et non un Monte Carlo naïf.
+
+Cette note présente une expérience courte et entièrement reproductible construite autour de cette comparaison. Ses contributions sont : (1) une bibliothèque C++ (Garman--Kohlhagen, pricers de paniers de change, copules gaussienne et de Student, un MLP avec entraînement et inférence par lots, un moteur d'exposition) ; (2) un protocole dans lequel chaque pricer revalorise les \emph{mêmes} états extérieurs, où les erreurs sont mesurées sur la CVA, la PFE95 maximale et l'EEPE, et où l'incertitude est estimée par un bootstrap apparié sur des trajectoires extérieures entières et plusieurs graines ; (3) une borne déterministe simple reliant l'erreur de prix par scénario à l'erreur sur l'EE et la PFE ; (4) un stress historique calibré sur les taux de référence de la BCE, décomposé en composantes spot, volatilité/corrélation et crédit, avec un pricer hybride dont le taux de repli et le coût sont publiés ; (5) une étude en dimension 3, 5 et 10 devises face à un concurrent quasi-Monte Carlo randomisé vectorisé, chaque méthode étant soumise à la même tolérance sur la PFE, l'EEPE et la CVA, et le coût d'entraînement étant reporté à part.
+
+\section{Modèle, netting set et mesures}
+\paragraph{Dynamique.} Trois taux de change cotés en USD par unité de devise (EURUSD, GBPUSD, AUDUSD) suivent des mouvements browniens géométriques corrélés sous la mesure risque-neutre USD,
+\begin{equation}
+\begin{gathered}\frac{dS_i(t)}{S_i(t)} = (r_{\mathrm{USD}} - r_i)\,dt + \sigma_i\,dW_i(t),\\ d\langle W_i,W_j\rangle_t = \rho_{ij}\,dt,\end{gathered}
+\end{equation}
+avec taux et volatilités constants (voir les fichiers de configuration du dépôt). Toutes les expositions, PFE95 comprise, sont donc calculées sous $\mathbb{Q}^{\mathrm{USD}}$ ; c'est un choix délibéré pour comparer les pricers sous une dynamique identique, et non une prévision de l'exposition réelle. Une PFE en monde réel simulerait les états sous $\mathbb{P}$ et valoriserait les transactions sous $\mathbb{Q}$ dans chaque état.
+
+\paragraph{Netting set.} Une contrepartie entreprise, sans collatéral : un call EURUSD vendu (15\,M EUR, $K=1{,}14$, 1,5 an), un put EURUSD acheté (10\,M EUR, $K=1{,}08$, 1 an), un call GBPUSD vendu (6\,M GBP, $K=1{,}33$, 2 ans), un call AUDUSD vendu (15\,M AUD, $K=0{,}71$, 1 an) et un call acheté sur le panier équipondéré des performances,
+\begin{equation}
+\Pi_T = N\Big(\sum_{i=1}^3 w_i \frac{S_i(T)}{S_i(0)} - K\Big)^+,
+\end{equation}
+avec $N=20$\,M USD, $K=1$ et $T=2$ ans. Les calls vendus compensent le panier, qui est long des trois devises : la valeur nette change de signe selon les scénarios et le netting compte. Les vanilles sont valorisées en formule fermée \citep{garman1983} ; seul le pricer du panier change d'une méthode à l'autre.
+
+\paragraph{Mesures.} Sur la grille bimensuelle $0=t_0<\dots<t_{52}=2$ ans, avec $V_k$ la valeur nette sur une trajectoire,
+$EE_k=\mathbb{E}[V_k^+]$, $PFE95_k = q_{0.95}(V_k^+)$, $EEE_k=\max(EEE_{k-1},EE_k)$ et
+$EEPE = \frac{1}{T^*}\sum_{t_k\le T^*} EEE_k\,\Delta t_k$ avec $T^*=\min(1\text{ an},\text{maturité la plus longue})$ \citep{bcbs_cre53}. La CVA unilatérale, avec un défaut indépendant de l'exposition, s'écrit
+\begin{equation}\label{eq:cva}
+\begin{gathered}\mathrm{CVA} = (1-R)\sum_{k=1}^{52} B(0,\bar t_k)\,\overline{EE}_k\,\big[Q(t_{k-1})-Q(t_k)\big],\\ Q(t)=e^{-\lambda t},\qquad \lambda=\frac{s}{1-R},\end{gathered}
+\end{equation}
+où $\bar t_k$ et $\overline{EE}_k$ sont pris au milieu des intervalles. La contrepartie n'a pas de CDS coté : son spread $s$ est un proxy construit à partir de la notation, du secteur et de la région (BBB, Industrie, Europe : 120\,pb ; $R=40\,\%$). La grille de proxys est une hypothèse illustrative, pas une calibration sur des cotations de CDS ; un spread proxy est un choix de calibration, pas une probabilité de défaut observée.
+
+\paragraph{Données de marché et calibration historique.} Les volatilités et corrélations de l'étude de stress et de l'étude en dimension sont estimées à partir des taux de change de référence de l'euro publiés par la BCE \citep{ecb_rates} (fichier \texttt{eurofxref-hist}, empreinte SHA-256 enregistrée dans le dépôt), triangulés en USD par unité de devise. Nous utilisons les volatilités réalisées et les corrélations historiques des log-rendements quotidiens sur deux fenêtres de même longueur calendaire : du 25 février au 30 avril 2019 (période calme) et du 24 février au 30 avril 2020 (crise du Covid-19). Il s'agit d'une calibration \emph{historique}, et non implicite. Le tableau~\ref{tab:ecb} donne les estimations avec des intervalles bootstrap à 90\,\%. Les volatilités doublent ou triplent, mais les corrélations ne montent pas toutes : EUR--AUD baisse tandis que GBP--AUD passe de 0{,}32 à 0{,}79. Le choc spot est le mouvement de chaque paire entre le début de la fenêtre et le \shockDate, jour où le panier équipondéré EUR/GBP/AUD a atteint son minimum. Les taux d'intérêt ne sont pas recalibrés et l'écartement du spread de crédit ($\times2{,}5$) reste une hypothèse.
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_ecb.tex}
+\caption{Calibration historique à partir des taux de référence de la BCE (USD par unité de devise). Volatilités annualisées et corrélations réalisées des log-rendements quotidiens ; entre crochets : intervalles bootstrap i.i.d.\ à 90\,\%.}\label{tab:ecb}
+\end{table*}
+
+\section{Pricers du panier}
+Soit $x_i=S_i(t)/S_i(0)$, $\tau=T-t$, $a_i=w_i x_i e^{(r_{\mathrm{USD}}-r_i-\sigma_i^2/2)\tau}$, $b_i=\sigma_i\sqrt{\tau}$ et $Z=Lg$, où $LL^\top$ est la matrice de corrélation et $g\sim\mathcal N(0,I_3)$. Le prix unitaire vaut $e^{-r_{\mathrm{USD}}\tau}\,\mathbb{E}\big[(\sum_i a_i e^{b_iZ_i}-K)^+\big]$.
+
+\paragraph{Monte Carlo imbriqué (MC).} $N$ tirages internes avec variables antithétiques.
+
+\paragraph{Variable de contrôle (MC+VC).} Le panier géométrique $G=\exp(\sum_i w_i(\log a_i/w_i + b_iZ_i))$ est lognormal et $G\le\sum_i a_ie^{b_iZ_i}$ : son call a une formule fermée, minore le prix du panier et constitue une variable de contrôle classique \citep{kemna1990}. Elle réduit la variance de l'estimateur du \emph{prix} ; son effet sur les mesures de queue est mesuré, pas supposé.
+
+\paragraph{Conditionnement exact et quadrature 2-D.} Conditionnellement à $(g_1,g_2)$, le panier vaut $A(g_1,g_2)+C(g_1,g_2)\,e^{\varsigma g_3}$ avec $\varsigma=b_3L_{33}$, et l'espérance en $g_3$ est une formule de type Black--Scholes :
+\begin{equation}
+\begin{aligned}&\mathbb{E}\big[(A+Ce^{\varsigma g_3}-K)^+\,\big|\,g_1,g_2\big]\\ &\quad=\begin{cases} A-K+Ce^{\varsigma^2/2}, & A\ge K,\\[2pt]
+Ce^{\varsigma^2/2}\Phi(d+\varsigma)-(K-A)\Phi(d), & A<K,\end{cases}\\ &\quad d=\frac{\ln(C/(K-A))}{\varsigma}.\end{aligned}
+\end{equation}
+Le point anguleux du payoff est ainsi intégré exactement ; l'intégrande restant en $(g_1,g_2)$ est régulier et intégré par une règle de Gauss--Hermite tensorielle $n\times n$, selon l'idée de lissage de \citet{bayer2018smoothing}. La méthode exige que la devise conditionnée ait un poids positif. La \emph{référence} est ce pricer avec $64\times64$ nœuds : elle est déterministe mais reste numérique, et elle est vérifiée plus bas.
+
+\paragraph{Quasi-Monte Carlo randomisé (RQMC).} Points de Sobol' avec les nombres directeurs de \citet{joe2008sobol}, randomisés par un décalage numérique aléatoire (un par calcul) et transformés en gaussiennes par l'inverse de la loi normale ; on les utilise soit avec la variable de contrôle géométrique (RQMC+VC), soit avec le conditionnement ci-dessus (RQMC+conditionnement, en $n-1$ dimensions). Dans l'étude en dimension, tout pricer par échantillonnage est \emph{vectorisé} : l'ensemble de points internes est généré une fois par calcul, les facteurs $e^{b_iZ_i-\sigma_i^2\tau/2}$ sont précalculés une fois par date, et chaque état (trajectoire, date) coûte alors $N\times n$ multiplications-additions. C'est volontairement l'implémentation classique la plus forte que nous ayons pu construire, afin qu'un gain du réseau ne puisse pas venir d'un concurrent faible.
+
+\paragraph{Proxy neuronal (MLP).} Un réseau 11--64--64--64--1 à activations SiLU (\nParams{} paramètres) associe $(\log x, \tau, \sigma, \rho, 1/\nu)$ au prix unitaire ($1/\nu=0$ pour la copule gaussienne). Il est entraîné en C++ avec Adam \citep{kingma2015adam}, des mini-lots de 256 et un taux d'apprentissage en cosinus, sur 500\,000 états étiquetés par un Monte Carlo simple à 4\,000 tirages internes. La perte quadratique fait converger le réseau vers l'espérance conditionnelle et moyenne le bruit des étiquettes, comme dans le Monte Carlo par régression \citep{longstaff2001}. Deux domaines d'entraînement sont utilisés : \emph{calme} (vols 3--15\,\%, corrélations 0--0{,}8) et \emph{large} (vols 3--30\,\%, corrélations $-0{,}1$--0{,}9). Les mouvements de spot sont tirés jusqu'à $\pm3{,}5$ écarts-types du temps écoulé. La validation utilise 5\,000 états valorisés par quadrature $48\times48$ : RMSE de \valRMSEcalm{} (calme) et \valRMSEwide{} (large) par unité de nominal. Les deltas hors échantillon $\partial V/\partial\log x_i$ coïncident avec ceux de la quadrature à une RMSE de \deltaRMSE{} près (fig.~\ref{fig:training}). L'inférence se fait par lots en float32, la standardisation des entrées étant intégrée à la première couche.
+
+\paragraph{Pricer hybride.} Le réseau n'est utilisé que si l'état se trouve (i) dans la boîte des entrées d'entraînement, (ii) dans le support conditionnel de l'échantillonneur d'entraînement, $|\log x_i|\le 3{,}5(\sigma_i\sqrt{t}+0{,}02)$, et (iii) entre les bornes de non-arbitrage $\max\{\text{call géométrique},\,B(t,T)(F_B-K)^+\}\le V\le B(t,T)F_B$, où $F_B$ est le forward du panier. Sinon, la quadrature $16\times16$ est utilisée. Ces contrôles détectent l'extrapolation ; ils ne certifient pas le prix à l'intérieur du domaine.
+
+\section{Une borne d'erreur des prix vers l'exposition}
+\begin{proposition}\label{prop:eps}
+Fixons une date $t_k$ et un ensemble de $P$ scénarios. Si $|\hat V_k^{(p)}-V_k^{(p)}|\le\varepsilon_k$ pour tout scénario $p$, alors $|\widehat{EE}_k-EE_k|\le\varepsilon_k$ et $|\widehat{PFE}_k-PFE_k|\le\varepsilon_k$, les deux étant calculées sur les mêmes scénarios avec la même règle de quantile empirique. À grille, actualisation, LGD et probabilités de défaut identiques, l'erreur de CVA due au pricer vérifie $|\widehat{\mathrm{CVA}}-\mathrm{CVA}|\le(1-R)\sum_k B(0,\bar t_k)\,\bar\varepsilon_k\,\Delta PD_k$.
+\end{proposition}
+\begin{proof}
+$x\mapsto x^+$ est 1-lipschitzienne, donc $|\hat V^+-V^+|\le\varepsilon_k$ trajectoire par trajectoire, et la borne passe à la moyenne. Pour le quantile, $V^+-\varepsilon_k\le\hat V^+\le V^++\varepsilon_k$ trajectoire par trajectoire implique le même encadrement de chaque statistique d'ordre. L'énoncé sur la CVA découle de la linéarité de \eqref{eq:cva} en $EE$.
+\end{proof}
+La borne exige une erreur \emph{uniforme} : une faible RMSE ne donne aucune garantie de ce type, et un petit biais de prix peut inverser le signe de la valeur nette sur de nombreuses trajectoires. Les erreurs de grille et de discrétisation sont distinctes et non couvertes. La figure~\ref{fig:eps} montre que la borne est respectée et très conservatrice, car les erreurs se compensent largement d'un scénario à l'autre.
+
+\section{Protocole expérimental}
+Tous les calculs tournent sur la même machine à 4 cœurs. La simulation extérieure ($P=5\,000$ trajectoires, 52 dates, soit 260\,000 états du panier) est générée une fois par graine ; chaque méthode revalorise ensuite le panier exactement sur ces états, et les vanilles sont valorisées à l'identique. Les temps publiés sont les temps réels de revalorisation du panier avec 4 threads OpenMP ; les coûts fixes (génération des étiquettes \tGen{}\,s, entraînement \tFit{}\,s pour un réseau) sont reportés à part. Les erreurs sont des différences signées à la référence, moyennées sur \nSeeds{} graines extérieures ; l'incertitude est l'écart-type du bootstrap apparié de la différence (200 rééchantillonnages de trajectoires extérieures entières, mêmes indices pour la méthode et la référence). Pour comparer les méthodes \emph{à précision égale}, nous fixons des tolérances relatives de 1\,\% et 0{,}1\,\% sur la CVA, la PFE95 maximale et l'EEPE simultanément, et nous retenons pour chaque famille de méthodes le réglage le moins cher dont la \emph{pire} graine extérieure respecte les trois. L'erreur du réseau dépend aussi de son propre entraînement : le réseau calme est réentraîné avec deux autres graines (étiquettes et initialisation) et les trois sont évalués sur les mêmes trajectoires. Le matériel est une machine virtuelle Intel Xeon à 4 cœurs à 2,1\,GHz ; GCC 13.3 avec \texttt{-O3 -march=native}, OpenMP.
+
+\section{Résultats}
+\subsection{Vérification de la référence}
+Le tableau~\ref{tab:verify} compare la quadrature à deux résolutions avec un Monte Carlo à $10^6$ tirages sur six états, y compris avec des paramètres stressés. La quadrature $64^2$ se trouve dans l'intervalle Monte Carlo à 95\,\% dans tous les cas, et les prix $16^2$ et $64^2$ diffèrent de moins de $10^{-6}$. Dans la limite à une devise, la méthode reproduit Garman--Kohlhagen à \gkAnalytic{} près lorsque la devise est celle intégrée analytiquement, mais seulement à \gkQuadSlot{} près lorsqu'elle se trouve dans une direction de quadrature, car le point anguleux n'est alors pas lissé ; ce cas ne se présente pas pour le panier, dont tous les poids sont positifs.
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_verify.tex}
+\caption{Vérification de la référence, nominal unitaire, un seul thread. Temps par prix.}\label{tab:verify}
+\end{table*}
+
+\subsection{Coût et précision par prix}
+La figure~\ref{fig:bench} et le tableau~\ref{tab:bench} donnent le coût sur un thread en fonction de la RMSE sur des états de validation. Le réseau par lots coûte \usNN{}\,$\mu$s par prix pour une RMSE de \rmseNN{} ; la quadrature atteint une RMSE comparable (\rmseQuadEight) avec $8\times8$ nœuds en \usQuadEight{}\,$\mu$s, et le Monte Carlo imbriqué demande environ \usMcFourK{}\,$\mu$s pour \rmseMcFourK. Par prix, le réseau n'est donc que quelques fois plus rapide que le meilleur pricer classique, et deux ordres de grandeur plus rapide que le Monte Carlo imbriqué. Une vanille Garman--Kohlhagen coûte environ \usGK{}\,ns : remplacer les vanilles en formule fermée par un réseau ne serait pas rentable.
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_bench.pdf}
+\caption{Coût par prix (1 thread) en fonction de la RMSE par rapport à la référence, sur 1\,000 états de validation. Les étiquettes donnent $N$ (Monte Carlo) ou $n$ (quadrature).}\label{fig:bench}
+\end{figure*}
+
+\subsection{Exposition, PFE et CVA sur des scénarios identiques}
+Le tableau~\ref{tab:base} est le résultat central. La CVA de référence vaut \CVAref{} USD, avec une EEPE de \EEPEref{} USD et une PFE95 maximale de \PFEref{}\,M USD (fig.~\ref{fig:profiles}). Le réseau calme revalorise les 260\,000 états en \tNNcalm\,s, soit \nnVsMcFourK{} fois plus vite que le MC imbriqué à 4\,000 tirages, avec une erreur de CVA de \eCVANNcalm{} USD (\rCVANNcalm\,\%) et une erreur de PFE maximale de \rPFENNcalm\,\%. C'est moins précis que le MC imbriqué à 4\,000 tirages (\eCVAMcFourK{} USD), et comparable au MC imbriqué à 250 ou 1\,000 tirages (\eCVAMcTwoFifty{} et \eCVAMcOneK{} USD), qui prennent \tMcTwoFifty{} et \tMcOneK\,s. L'écart-type bootstrap apparié de la différence de CVA n'est que de \seCVANNcalm{} USD : l'erreur est un biais systématique du réseau, pas du bruit de simulation. La quadrature $6\times6$ prend \tQuadSix\,s, soit seulement \nnVsQuadSix{} fois le temps du réseau, avec une erreur de CVA de \eCVAQuadSix{} USD ; avec $8\times8$ nœuds, l'erreur tombe à \eCVAQuadEight{} USD. La figure~\ref{fig:tve} montre toute la frontière temps--erreur : sur les trois mesures, la courbe de la quadrature domine le point du réseau, et le réseau se situe près du Monte Carlo imbriqué à quelques centaines ou un millier de tirages internes, pour une petite fraction de son coût.
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_base.tex}
+\caption{Scénario de base, moyenne sur \nSeeds{} graines de l'erreur signée à la référence $\pm$ écart-type du bootstrap apparié. Temps : revalorisation du panier sur 260\,000 états, 4 threads. Repli : taux de repli sur la quadrature.}\label{tab:base}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_time_vs_error_base.pdf}
+\caption{Temps en fonction de l'erreur absolue sur la CVA, la PFE95 maximale et l'EEPE (scénario de base). Moustaches : écart-type du bootstrap apparié.}\label{fig:tve}
+\end{figure*}
+
+\subsection{Validation : référence, graines d'entraînement et temps pour atteindre la tolérance}
+La référence est convergée : les quadratures $32\times32$ et $64\times64$ donnent la même CVA, la même PFE maximale et la même EEPE à $10^{-3}$\,USD près, et l'estimateur indépendant MC+VC à 1\,000 tirages s'accorde avec elle à son erreur bootstrap près (tableau~\ref{tab:base}). Le réseau, lui, ne l'est pas : le réentraîner avec d'autres graines déplace son biais de CVA entre \seedCVAmin{} et \seedCVAmax{} USD (tableau~\ref{tab:seeds}), alors que la dispersion sur les graines extérieures est de quelques centimes. L'erreur du réseau est donc une propriété d'un entraînement donné, et doit être validée à chaque entraînement. À une tolérance de 1\,\% sur les trois mesures, le réseau est l'option la plus rapide, mais seulement d'un facteur 1,4 à 2 face à la quadrature $6\times6$ ou au MC+VC à 64 tirages ; à 0{,}1\,\%, un seul des trois réseaux entraînés passe, tandis que les deux pricers classiques passent encore en 0,2\,s environ (tableau~\ref{tab:tol}). Le coût fixe d'entraînement est d'environ \tTrainCalm\,s.
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_seeds.tex}
+\caption{Scénario de base : erreurs de trois réseaux calmes entraînés indépendamment, comparées aux pricers classiques (moyenne sur \nSeeds{} graines extérieures).}\label{tab:seeds}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_tol_base.tex}
+\caption{Temps pour atteindre la tolérance, scénario de base, 3 devises : réglage le moins cher de chaque famille dont la pire graine extérieure respecte la tolérance relative sur la CVA, la PFE95 maximale et l'EEPE simultanément. Les temps excluent l'entraînement du réseau (\tTrainCalm\,s).}\label{tab:tol}
+\end{table*}
+
+\subsection{Des prix bruités biaisent l'exposition à la hausse}\label{sec:jensen}
+Même avec un estimateur de prix sans biais, $\mathbb{E}[(V+\eta)^+]\ge(V)^+$ pour un bruit $\eta$ centré (Jensen) : le bruit fait passer des scénarios de part et d'autre de zéro et gonfle l'EE \citep{gordy2010nested}. Le Monte Carlo imbriqué surestime l'EEPE de \jensenTwoFifty, \jensenOneK{} et \jensenFourK{} USD avec $N=250$, 1\,000 et 4\,000 (fig.~\ref{fig:jensen}), ce qui est cohérent avec un biais décroissant en $1/N$. La variable de contrôle en supprime l'essentiel à $N$ égal. Les pricers déterministes (quadrature, réseau) n'ont pas ce biais, seulement leur propre erreur d'approximation.
+
+\subsection{Stress historique calibré sur les données de la BCE}
+Nous décomposons le stress historique (tableau~\ref{tab:ecb}) en un choc sur les spots seuls (vols et corrélations calmes de 2019, mouvement des spots jusqu'au \shockDate), un choc de change (vols, corrélations et mouvement des spots de 2020), un choc de crédit seul (change calme, spread proxy $\times2{,}5$) et le scénario joint. Les réseaux ne sont \emph{pas} réentraînés. La CVA de référence passe de \hbCVA{} USD (calme 2019) à \hjCVA{} USD (joint). Le scénario crédit seul change la CVA sans changer aucun prix : les erreurs des pricers ne font que suivre les probabilités de défaut, ce qui isole le canal du crédit. Dans les scénarios de change et joint, les volatilités GBP et AUD (15{,}8\,\% et 19{,}0\,\%) dépassent le domaine d'entraînement calme (3--15\,\%) : le réseau calme extrapole et son erreur de CVA atteint \hfxNNcalm\,\% et \hjNNcalm\,\%. Le pricer hybride signale tous les états, par construction de sa règle, et renvoie le prix de la quadrature ; l'erreur restante est celle de la quadrature $16^2$, et le coût est la perte du gain de vitesse (\hjHybTime\,s au lieu de \hjNNTime\,s). Le cas instructif est le choc sur les spots seuls, avec des paramètres dans le domaine : l'hybride se replie sur \hsFBcalm\,\% des états (\hbFBcalm\,\% dans le scénario calme). Le réseau large, entraîné sur des plages de paramètres stressées, maintient l'erreur de CVA jointe à \hjNNwide\,\%. Les résultats du scénario antérieur \emph{inspiré} de mars 2020 (non calibré) figurent en annexe (tableau~\ref{tab:stress}).
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_hist.tex}
+\caption{Stress historique (change calibré sur la BCE). Erreurs de CVA en \% de la CVA de référence ; repli = part des états revalorisés par quadrature. Calme et joint : moyenne de \nSeeds{} graines extérieures ; autres : graine 1.}\label{tab:hist}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_hist.pdf}
+\caption{Stress historique : CVA de référence, erreur de CVA des réseaux sans réentraînement et taux de repli des pricers hybrides.}\label{fig:hist}
+\end{figure*}
+
+\subsection{Amortir le coût d'entraînement}
+Générer les étiquettes et entraîner un réseau coûte environ \tTrain\,s. Face au MC imbriqué à 4\,000 tirages, cet investissement est remboursé après \beMcFourK{} calculs d'exposition ; face au MC+VC à 250 tirages, après \beCvmcTwoFifty{} calculs ; face aux quadratures $6\times6$ et $8\times8$, seulement après \beQuadSix{} et \beQuadEight{} calculs, alors que le réseau est moins précis que les deux : l'investissement n'est donc jamais rentable face à elles (fig.~\ref{fig:breakeven}).
+
+\section{Étude en dimension : 3, 5 et 10 devises}
+Le coût d'inférence d'un réseau croît lentement avec le nombre d'entrées, alors que la quadrature tensorielle croît en $m^{n-1}$ ; on peut donc s'attendre à un croisement en dimension plus élevée. Pour le tester sans le fabriquer avec un concurrent faible, nous \emph{figeons les paramètres} à la calibration BCE de 2019 pour dix paires (EUR, GBP, AUD, JPY, CHF, CAD, NZD, SEK, NOK, SGD contre USD) : le réseau n'a besoin en entrée que des $n$ log-performances et du temps restant à maturité (un proxy par calibration). Le netting set comprend un call acheté sur le panier équipondéré des $n$ devises (20\,M USD, 2 ans) et un call vendu sur chaque devise (18\,M USD au total, strike 104\,\%, 1 an) ; 2\,000 trajectoires extérieures, 24 dates mensuelles, 3 graines. Les concurrents sont le MC imbriqué vectorisé, le RQMC+VC, le RQMC avec conditionnement et la Gauss--Hermite tensorielle avec conditionnement. Les réseaux sont entraînés sur 100\,k, 300\,k et 1\,M états tirés du modèle (dispersion élargie d'un facteur 1,5), étiquetés par Monte Carlo à 4\,000 tirages. La référence est le RQMC+VC à $2^{18}$ points ; quatre décalages aléatoires indépendants s'accordent à \refcheckMax{} près par unité de nominal à $2^{16}$ points, et à $n=3$ elle coïncide avec la quadrature $64^2$ (tableau~\ref{tab:ndref}).
+
+Le tableau~\ref{tab:ndtol} et la figure~\ref{fig:nd} donnent le réglage le moins cher de chaque famille respectant 1\,\% et 0{,}1\,\% sur la CVA, la PFE maximale et l'EEPE (pire graine) ; le tableau~\ref{tab:ndcross} oppose le meilleur pricer classique au meilleur réseau. À 1\,\%, la réponse est la même dans toutes les dimensions : le RQMC avec variable de contrôle géométrique n'a besoin que de 64 points et va deux à quatre fois plus vite qu'une passe du réseau, avant même l'entraînement. À 0{,}1\,\%, le tableau est contrasté. Avec trois devises, la quadrature conditionnelle à six nœuds et le réseau prennent le même temps (accélération \spnThreeTenth, rentabilisé après \benThreeTenth{} calculs). Avec cinq devises, le RQMC+VC gagne encore avec 128 points. Avec dix devises, le RQMC+VC a besoin de 512 points et le réseau devient \spnTenTenth{} fois plus rapide par calcul : les courbes se croisent donc, et le coût d'entraînement (environ 31\,s) est remboursé après environ \benTenTenth{} calculs. Nous jugeons ce croisement réel mais fragile, pour trois raisons. D'abord, l'écart est faible, du même ordre que la variabilité des temps sur une machine virtuelle partagée. Ensuite, le réseau ne passe le test à 0{,}1\,\% que de justesse : sa pire erreur relative sur les trois mesures et les graines est de \nnTenWorst\,\%, tirée par la PFE maximale, et c'est un biais figé par l'entraînement, et non une erreur d'échantillonnage qui diminue avec plus de points. Enfin, les tailles d'échantillon du RQMC sont des puissances de deux : le temps classique est une fonction en escalier, et le vrai point d'équilibre se situe entre 256 et 512 points. La quadrature tensorielle subit bien la malédiction de la dimension, et le MC imbriqué simple est loin derrière : le réseau bat ces deux méthodes. La taille modeste de son avantage sur le RQMC+VC a une cause précise : le panier géométrique est une variable de contrôle presque parfaite pour un panier arithmétique de taux de change modérément volatils et positivement corrélés. Les produits sans variable de contrôle de ce type (payoffs dépendant de la trajectoire, volatilité stochastique, exercice anticipé) sont ceux où un proxy a le plus de chances d'être rentable ; ils sortent du cadre de cette étude.
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_nd_ref.tex}
+\caption{Étude en dimension : mesures de référence (moyenne de 3 graines), coût de la référence et RMSE de validation des réseaux (nominal unitaire).}\label{tab:ndref}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_nd_tol.tex}
+\caption{Étude en dimension, temps pour atteindre la tolérance (revalorisation du panier sur 48\,000 états, 4 threads). Entraînement : génération des étiquettes plus ajustement du réseau qui respecte la tolérance.}\label{tab:ndtol}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_nd_cross.tex}
+\caption{Meilleur pricer classique contre meilleur réseau à chaque dimension et tolérance (pire des 3 graines sur la CVA, la PFE maximale et l'EEPE). Accélération $=t_{\rm cl}/t_{\rm MLP}$ ; calculs pour rentabiliser $=$ temps d'entraînement$/(t_{\rm cl}-t_{\rm MLP})$, \og jamais\fg{} quand le réseau est plus lent.}\label{tab:ndcross}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_nd.pdf}
+\caption{Étude en dimension : temps réel en fonction de l'erreur de CVA de la pire graine (en \% de la référence) pour chaque famille ; pointillés : tolérances de 1\,\% et 0{,}1\,\%.}\label{fig:nd}
+\end{figure*}
+
+\section{Discussion et limites}
+Pour un panier de change lognormal, les méthodes numériques classiques gagnent à précision égale : le conditionnement exact avec une quadrature d'ordre faible à trois devises, et le RQMC vectorisé avec variable de contrôle géométrique à cinq devises, ainsi qu'à dix devises pour la tolérance de 1\,\%. Les deux sont déterministes ou presque, exempts du biais de Jensen à la hausse du Monte Carlo imbriqué bruité, et ne demandent aucun entraînement. Le proxy neuronal reste un substitut valable au Monte Carlo imbriqué naïf, avec des erreurs de CVA bien inférieures à 1\,\% pour un gain d'environ deux ordres de grandeur, mais trois réserves sont apparues : son erreur est un biais fixé par l'entraînement et doit être validée à chaque entraînement ; hors de son domaine d'entraînement il se dégrade vite, ce qu'un contrôle de domaine peut détecter mais pas réparer ; et face à un concurrent d'effort d'ingénierie comparable, son avantage se réduit à au plus \spnTenTenth$\times$, à 0{,}1\,\% et dix devises seulement. L'étude ne montre pas que les proxys neuronaux sont inutiles pour la XVA, seulement qu'il faut les justifier sur des produits pour lesquels il n'existe pas d'estimateur classique efficace.
+
+Limites : taux et volatilités constants (pas de volatilité locale ou stochastique) ; exposition sous $\mathbb{Q}$ uniquement ; pas de collatéral, de marge de risque (MPOR) ni de risque de corrélation défavorable ; un proxy de crédit illustratif et un écartement de spread supposé ; une calibration historique (réalisée) plutôt qu'implicite, sur des fenêtres courtes (44 à 46 rendements), dont l'incertitude d'estimation figure au tableau~\ref{tab:ecb} ; des temps mesurés sur une seule machine virtuelle. La copule de Student est implémentée et comparée de façon statique à tau de Kendall égal, qui pour les copules elliptiques ne dépend que de $\rho$ \citep{demarta2005t} : à $\nu=3$, le prix du panier à la monnaie bouge de \copBaseATM{}\,pb (base) et \copStressATM{}\,pb (stress) du nominal (fig.~\ref{fig:copula}) ; une structure de dépendance cohérente dans le temps au sein du moteur d'exposition est laissée à des travaux futurs.
+
+\paragraph{Reproductibilité.} Le code, les fichiers de configuration, le fichier de données de la BCE et les scripts se trouvent dans le dépôt associé. \texttt{reproduce.sh} recompile le code C++, lance les tests unitaires, recalibre à partir du fichier BCE fourni, relance chaque expérience avec des graines fixées, régénère tous les tableaux (les tableaux \LaTeX{} et les chiffres de cet article sont produits à partir des fichiers de résultats, jamais saisis à la main), réexécute le notebook et recompile cet article dans ses deux langues. Les versions logicielles, le matériel et l'empreinte des données sont écrits dans \texttt{out/environment.txt}. Toutes les références ont été vérifiées dans une base bibliographique ou sur la page de l'éditeur. Les figures sont communes aux versions anglaise et française et leurs légendes internes sont en anglais.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Figures et tableaux complémentaires}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_bench.tex}
+\caption{Coût et précision par prix, un thread, 1\,000 états de validation du domaine calme.}\label{tab:bench}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_joint.tex}
+\caption{Scénario de stress joint, même présentation que le tableau~\ref{tab:base}.}\label{tab:joint}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated_fr/tab_stress.tex}
+\caption{Scénario de stress antérieur \emph{inspiré} de mars 2020 (paramètres illustratifs, non calibrés) : vols 12/18/20\,\%, corrélations 0{,}75/0{,}65/0{,}65, choc spot EUR $-4\,\%$, GBP $-12\,\%$, AUD $-15\,\%$, spread $\times2{,}5$. Graine 1 sauf base et joint (moyenne de \nSeeds{} graines). $\Delta$CVA en USD.}\label{tab:stress}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_stress.pdf}
+\caption{Stress inspiré (non calibré) : CVA de référence, erreurs de CVA des réseaux et taux de repli des pricers hybrides.}\label{fig:stress}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_ecb_data.pdf}
+\caption{Taux de référence de la BCE triangulés en paires USD (à gauche, fenêtres de calibration grisées) et volatilité réalisée sur 20 jours (à droite).}\label{fig:ecbdata}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_profiles_base.pdf}
+\caption{Profil d'exposition de base (EE, PFE95, ENE, EE effective) et erreur de PFE95 par date.}\label{fig:profiles}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=0.48\textwidth]{fig_jensen.pdf}\hfill
+\includegraphics[width=0.48\textwidth]{fig_breakeven.pdf}
+\caption{À gauche : biais d'EEPE du Monte Carlo imbriqué en fonction du nombre de tirages internes. À droite : coût cumulé, entraînement compris.}\label{fig:jensen}\label{fig:breakeven}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_eps_bound.pdf}
+\caption{La proposition~\ref{prop:eps} en pratique : erreur de prix uniforme $\varepsilon_k$ comparée aux erreurs effectives d'EE et de PFE95, par date.}\label{fig:eps}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_training.pdf}
+\includegraphics[width=\textwidth]{fig_deltas.pdf}
+\caption{Courbes d'entraînement, erreurs de prix et deltas hors échantillon du réseau calme.}\label{fig:training}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_copula.pdf}
+\caption{Extension V2 : prix avec copule de Student moins prix avec copule gaussienne, à matrice de corrélation égale (tau de Kendall égal), $t=0$, $4\cdot10^6$ trajectoires.}\label{fig:copula}
+\end{figure*}
+\end{document}

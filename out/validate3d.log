@@ -1,0 +1,69 @@
+[base/1] reference        64 :   13.170s
+[base/1] quad              6 :    0.160s
+[base/1] quad              8 :    0.273s
+[base/1] quad             12 :    0.592s
+[base/1] quad             16 :    0.967s
+[base/1] quad             32 :    3.647s
+[base/1] mc              250 :    0.727s
+[base/1] mc             1000 :    2.690s
+[base/1] mc             4000 :   10.958s
+[base/1] mc            16000 :   44.948s
+[base/1] cvmc             64 :    0.207s
+[base/1] cvmc            250 :    0.813s
+[base/1] cvmc           1000 :    3.180s
+[base/1] nn_calm           0 :    0.109s
+    fallback reasons: box 0, support 0, bounds 0 of 260000
+[base/1] hybrid_calm      16 :    0.113s
+    fallback rate 0.00%
+[base/1] nn_wide           0 :    0.112s
+    fallback reasons: box 0, support 0, bounds 3963 of 260000
+[base/1] hybrid_wide      16 :    0.127s
+    fallback rate 1.52%
+[base/1] nn_calm_seed2      0 :    0.107s
+[base/1] nn_calm_seed3      0 :    0.110s
+[base/2] reference        64 :   14.016s
+[base/2] quad              6 :    0.144s
+[base/2] quad              8 :    0.249s
+[base/2] quad             12 :    0.570s
+[base/2] quad             16 :    1.031s
+[base/2] quad             32 :    3.662s
+[base/2] mc              250 :    0.693s
+[base/2] mc             1000 :    2.715s
+[base/2] mc             4000 :   11.013s
+[base/2] mc            16000 :   44.664s
+[base/2] cvmc             64 :    0.220s
+[base/2] cvmc            250 :    0.828s
+[base/2] cvmc           1000 :    3.137s
+[base/2] nn_calm           0 :    0.110s
+    fallback reasons: box 0, support 11, bounds 0 of 260000
+[base/2] hybrid_calm      16 :    0.113s
+    fallback rate 0.00%
+[base/2] nn_wide           0 :    0.109s
+    fallback reasons: box 0, support 11, bounds 3884 of 260000
+[base/2] hybrid_wide      16 :    0.135s
+    fallback rate 1.50%
+[base/2] nn_calm_seed2      0 :    0.108s
+[base/2] nn_calm_seed3      0 :    0.119s
+[base/3] reference        64 :   13.393s
+[base/3] quad              6 :    0.161s
+[base/3] quad              8 :    0.281s
+[base/3] quad             12 :    0.598s
+[base/3] quad             16 :    0.991s
+[base/3] quad             32 :    3.679s
+[base/3] mc              250 :    0.759s
+[base/3] mc             1000 :    2.770s
+[base/3] mc             4000 :   11.321s
+[base/3] mc            16000 :   44.646s
+[base/3] cvmc             64 :    0.204s
+[base/3] cvmc            250 :    0.806s
+[base/3] cvmc           1000 :    3.143s
+[base/3] nn_calm           0 :    0.107s
+    fallback reasons: box 0, support 3, bounds 0 of 260000
+[base/3] hybrid_calm      16 :    0.112s
+    fallback rate 0.00%
+[base/3] nn_wide           0 :    0.108s
+    fallback reasons: box 0, support 3, bounds 3691 of 260000
+[base/3] hybrid_wide      16 :    0.127s
+    fallback rate 1.42%
+[base/3] nn_calm_seed2      0 :    0.104s
+[base/3] nn_calm_seed3      0 :    0.116s

@@ -1,0 +1,225 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm,columnsep=0.65cm]{geometry}
+\usepackage{dblfloatfix}
+\renewcommand{\dbltopfraction}{0.9}\renewcommand{\dblfloatpagefraction}{0.8}\setcounter{dbltopnumber}{3}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{natbib}
+\graphicspath{{../figures/}}
+\input{generated/macros.tex}
+\newtheorem{proposition}{Proposition}
+\captionsetup{font=small,labelfont=bf}
+
+\title{Fast Pricing for Counterparty Exposure:\\ Neural Proxies versus Classical Numerics on an FX Basket Netting Set}
+\author{Melsa Cavuldak}
+\date{December 2026}
+
+\begin{document}
+\twocolumn[{%
+\maketitle
+\begin{center}\begin{minipage}{0.88\textwidth}\small
+\textbf{Abstract.} Counterparty exposure metrics (EE, PFE, EEPE) and CVA require repricing every trade of a netting set on every Monte Carlo scenario and every future date. For products without a closed form this repricing dominates the computation, which motivates neural-network pricing proxies. We ask a narrow, testable question: \emph{at equal accuracy on the final risk metrics, which pricer is fastest, and in which regime does it stop being reliable?} On a netting set of short FX calls and a long call on an FX basket, all pricers reprice the same outer scenarios: nested Monte Carlo, Monte Carlo with a geometric-basket control variate, randomised quasi-Monte Carlo (Sobol') with control variate or conditioning, exact conditioning with Gauss--Hermite quadrature, and a multilayer perceptron trained in C++, plus a hybrid pricer that falls back to quadrature outside the validated domain. With three currencies the network is about \nnVsMcFourK{} times faster than nested Monte Carlo with 4\,000 inner paths, but low-order conditional quadrature is as fast and far more accurate; the network's error is dominated by training randomness (its CVA bias ranges from \seedCVAmin{} to \seedCVAmax{} USD across three training seeds). A historical stress calibrated on ECB reference rates (realised volatilities and correlations, February--April 2020 versus the same window in 2019) shows that a network trained on calm parameters misprices CVA by \hjNNcalm\% when used out of domain; the hybrid rule catches every such state, at the cost of the speed-up. Raising the dimension to 5 and 10 currencies, against a vectorised RQMC pricer with control variate, the network is slower at the 1\% tolerance in every dimension and at 0.1\% for five currencies. It is faster only at 0.1\% for three currencies (\spnThreeTenth$\times$ against conditional quadrature) and for ten currencies (\spnTenTenth$\times$ against RQMC+CV with 512 points), where its training cost is recovered after about \benThreeTenth{} and \benTenTenth{} runs; at ten currencies its worst error sits just inside the tolerance (\nnTenWorst\%). The crossover exists, but it is narrow and fragile, and we report every point of the time--error curves.
+\end{minipage}\end{center}\vspace{1.2em}}]
+
+
+\section{Introduction}
+Internal-model counterparty credit risk and CVA both rely on a nested computation: an outer simulation of risk factors and, at every simulation date, a valuation of the netting set. With $P$ outer paths, $K$ dates and a product priced by an inner Monte Carlo of $N$ paths, the cost is $O(PKN)$, and the price noise biases the exposure upwards (Section~\ref{sec:jensen}). Machine-learning proxies that reproduce a reference pricer are an active research topic \citep{huge2020differential}, but a proxy is only useful if it beats the \emph{best} classical alternative at the accuracy the risk manager needs, not a naive Monte Carlo.
+
+This note is a small, fully reproducible experiment built around that comparison. Its contributions are: (1) a C++ library (Garman--Kohlhagen, FX basket pricers, Gaussian and Student-$t$ copulas, an MLP with training and batched inference, an exposure engine); (2) a protocol in which every pricer reprices the \emph{same} outer states, errors are measured on CVA, peak PFE95 and EEPE, and uncertainty is estimated by a paired bootstrap over whole outer paths and several seeds; (3) a simple deterministic bound linking per-scenario pricing error to EE and PFE error; (4) a historical stress test calibrated on ECB reference rates, decomposed into spot, volatility/correlation and credit components, and a hybrid pricer whose fallback rate and cost are reported; (5) a dimension study at 3, 5 and 10 currencies against a vectorised randomised-QMC competitor, with every method held to the same tolerance on PFE, EEPE and CVA and the training cost reported separately.
+
+\section{Model, netting set and metrics}
+\paragraph{Dynamics.} Three FX rates quoted as USD per unit of foreign currency (EURUSD, GBPUSD, AUDUSD) follow correlated geometric Brownian motions under the USD risk-neutral measure,
+\begin{equation}
+\begin{gathered}\frac{dS_i(t)}{S_i(t)} = (r_{\mathrm{USD}} - r_i)\,dt + \sigma_i\,dW_i(t),\\ d\langle W_i,W_j\rangle_t = \rho_{ij}\,dt,\end{gathered}
+\end{equation}
+with constant rates and volatilities (Table in the repository configuration files). All exposures, including PFE95, are therefore computed under $\mathbb{Q}^{\mathrm{USD}}$; this is a deliberate choice to compare pricers under identical dynamics, not a forecast of real-world exposure. A real-world PFE would simulate states under $\mathbb{P}$ and value trades under $\mathbb{Q}$ in each state.
+
+\paragraph{Netting set.} One corporate counterparty, no collateral: a short EURUSD call (15m EUR, $K=1.14$, 1.5y), a long EURUSD put (10m EUR, $K=1.08$, 1y), a short GBPUSD call (6m GBP, $K=1.33$, 2y), a short AUDUSD call (15m AUD, $K=0.71$, 1y), and a long call on the equally weighted basket of performances,
+\begin{equation}
+\Pi_T = N\Big(\sum_{i=1}^3 w_i \frac{S_i(T)}{S_i(0)} - K\Big)^+,
+\end{equation}
+with $N=20$m USD, $K=1$ and $T=2$y. The short calls offset the basket, which is long the three currencies, so the net value changes sign across scenarios and netting matters. Vanillas are priced in closed form \citep{garman1983}; only the basket pricer differs across methods.
+
+\paragraph{Metrics.} On the fortnightly grid $0=t_0<\dots<t_{52}=2$y, with $V_k$ the net value on a path,
+$EE_k=\mathbb{E}[V_k^+]$, $PFE95_k = q_{0.95}(V_k^+)$, $EEE_k=\max(EEE_{k-1},EE_k)$ and
+$EEPE = \frac{1}{T^*}\sum_{t_k\le T^*} EEE_k\,\Delta t_k$ with $T^*=\min(1\text{y},\text{longest maturity})$ \citep{bcbs_cre53}. Unilateral CVA, with default independent of exposure, is
+\begin{equation}\label{eq:cva}
+\begin{gathered}\mathrm{CVA} = (1-R)\sum_{k=1}^{52} B(0,\bar t_k)\,\overline{EE}_k\,\big[Q(t_{k-1})-Q(t_k)\big],\\ Q(t)=e^{-\lambda t},\qquad \lambda=\frac{s}{1-R},\end{gathered}
+\end{equation}
+where $\bar t_k$ and $\overline{EE}_k$ are interval mid-points. The counterparty has no quoted CDS: its spread $s$ is a proxy built from rating, sector and region (BBB, Industrials, Europe: 120bp; $R=40\%$). The proxy grid is an illustrative assumption, not a calibration on CDS quotes; a proxy spread is a calibration choice, not an observed default probability.
+
+\paragraph{Market data and historical calibration.} Volatilities and correlations for the stress study and the dimension study are estimated from the ECB euro foreign-exchange reference rates \citep{ecb_rates} (file \texttt{eurofxref-hist}, SHA-256 recorded in the repository), triangulated into USD per unit of foreign currency. We use realised volatilities and historical correlations of daily log-returns on two windows of identical calendar length, 25 February--30 April 2019 (calm) and 24 February--30 April 2020 (Covid-19 turmoil); this is a \emph{historical}, not an implied, calibration. Table~\ref{tab:ecb} reports the estimates with 90\% bootstrap intervals. Volatilities roughly double or triple, but correlations do not all rise: EUR--AUD falls while GBP--AUD jumps from 0.32 to 0.79. The spot shock is the move of each pair between the start of the window and \shockDate, the day the equally weighted EUR/GBP/AUD basket reached its minimum. Interest rates are not recalibrated and the credit-spread widening ($\times2.5$) remains an assumption.
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_ecb.tex}
+\caption{Historical calibration from ECB reference rates (USD per unit of foreign currency). Realised annualised volatilities and correlations of daily log-returns; brackets: 90\% i.i.d.\ bootstrap intervals.}\label{tab:ecb}
+\end{table*}
+
+\section{Basket pricers}
+Let $x_i=S_i(t)/S_i(0)$, $\tau=T-t$, $a_i=w_i x_i e^{(r_{\mathrm{USD}}-r_i-\sigma_i^2/2)\tau}$, $b_i=\sigma_i\sqrt{\tau}$ and $Z=Lg$ with $LL^\top$ the correlation matrix and $g\sim\mathcal N(0,I_3)$. The unit price is $e^{-r_{\mathrm{USD}}\tau}\,\mathbb{E}\big[(\sum_i a_i e^{b_iZ_i}-K)^+\big]$.
+
+\paragraph{Nested Monte Carlo (MC).} $N$ inner draws with antithetic variates.
+
+\paragraph{Control variate (MC+CV).} The geometric basket $G=\exp(\sum_i w_i(\log a_i/w_i + b_iZ_i))$ is lognormal and $G\le\sum_i a_ie^{b_iZ_i}$, so its call has a closed form, is a lower bound of the basket price, and is a classical control variate \citep{kemna1990}. It reduces the variance of the \emph{price} estimator; its effect on tail metrics is measured, not assumed.
+
+\paragraph{Exact conditioning and 2-D quadrature.} Conditionally on $(g_1,g_2)$ the basket equals $A(g_1,g_2)+C(g_1,g_2)\,e^{\varsigma g_3}$ with $\varsigma=b_3L_{33}$, so the expectation over $g_3$ is a Black--Scholes-type formula:
+\begin{equation}
+\begin{aligned}&\mathbb{E}\big[(A+Ce^{\varsigma g_3}-K)^+\,\big|\,g_1,g_2\big]\\ &\quad=\begin{cases} A-K+Ce^{\varsigma^2/2}, & A\ge K,\\[2pt]
+Ce^{\varsigma^2/2}\Phi(d+\varsigma)-(K-A)\Phi(d), & A<K,\end{cases}\\ &\quad d=\frac{\ln(C/(K-A))}{\varsigma}.\end{aligned}
+\end{equation}
+This integrates the payoff kink exactly; the remaining integrand in $(g_1,g_2)$ is smooth and is integrated with an $n\times n$ tensor Gauss--Hermite rule, following the smoothing idea of \citet{bayer2018smoothing}. The method requires the conditioned currency to carry a positive weight. The \emph{reference} is this pricer with $64\times64$ nodes: it is deterministic but still numerical, and is verified below.
+
+\paragraph{Randomised quasi-Monte Carlo (RQMC).} Sobol' points with the direction numbers of \citet{joe2008sobol}, randomised by a random digital shift (one per run), mapped to Gaussians by the inverse normal distribution; we use them either with the geometric control variate (RQMC+CV) or with the conditioning above (RQMC+conditioning, $n-1$ dimensions). In the dimension study every sampling-based pricer is \emph{vectorised}: the inner point set is generated once per run, the factors $e^{b_iZ_i-\sigma_i^2\tau/2}$ are precomputed once per date, and each (path, date) state then costs $N\times n$ multiply--adds. This is deliberately the strongest classical implementation we could build, so that a speed-up of the network cannot come from a weak competitor.
+
+\paragraph{Neural proxy (MLP).} An 11--64--64--64--1 network with SiLU activations (\nParams{} parameters) maps $(\log x, \tau, \sigma, \rho, 1/\nu)$ to the unit price ($1/\nu=0$ for the Gaussian copula). It is trained in C++ with Adam \citep{kingma2015adam}, mini-batches of 256 and a cosine learning-rate schedule, on 500\,000 states labelled by plain Monte Carlo with 4\,000 inner paths. The squared loss makes the network converge to the conditional expectation, averaging the label noise away, as in regression-based Monte Carlo \citep{longstaff2001}. Two training domains are used: \emph{calm} (vols 3--15\%, correlations 0--0.8) and \emph{wide} (vols 3--30\%, correlations $-0.1$--0.9). Spot moves are sampled up to $\pm3.5$ standard deviations of the elapsed time. Validation uses 5\,000 states priced by $48\times48$ quadrature: RMSE \valRMSEcalm{} (calm) and \valRMSEwide{} (wide) per unit notional. Out-of-sample deltas $\partial V/\partial\log x_i$ match the quadrature with RMSE \deltaRMSE{} (Fig.~\ref{fig:training}). Inference is batched in float32, with input standardisation folded into the first layer.
+
+\paragraph{Hybrid pricer.} The network is used only if the state lies (i) in the box of training inputs, (ii) in the conditional support of the training sampler, $|\log x_i|\le 3.5(\sigma_i\sqrt{t}+0.02)$, and (iii) between the no-arbitrage bounds $\max\{\text{geometric call},\,B(t,T)(F_B-K)^+\}\le V\le B(t,T)F_B$, with $F_B$ the basket forward. Otherwise the $16\times16$ quadrature is used. Note that these checks detect extrapolation; they do not certify the price inside the domain.
+
+\section{An error bound from prices to exposure}
+\begin{proposition}\label{prop:eps}
+Fix a date $t_k$ and a set of $P$ scenarios. If $|\hat V_k^{(p)}-V_k^{(p)}|\le\varepsilon_k$ for every scenario $p$, then $|\widehat{EE}_k-EE_k|\le\varepsilon_k$ and $|\widehat{PFE}_k-PFE_k|\le\varepsilon_k$, where both are computed on the same scenarios with the same empirical quantile rule. With identical grid, discounting, LGD and default probabilities, the pricer-induced CVA error satisfies $|\widehat{\mathrm{CVA}}-\mathrm{CVA}|\le(1-R)\sum_k B(0,\bar t_k)\,\bar\varepsilon_k\,\Delta PD_k$.
+\end{proposition}
+\begin{proof}
+$x\mapsto x^+$ is 1-Lipschitz, so $|\hat V^+-V^+|\le\varepsilon_k$ pathwise and the bound passes to the mean. For the quantile, $V^+-\varepsilon_k\le\hat V^+\le V^++\varepsilon_k$ pathwise implies the same ordering of every order statistic. The CVA statement follows from linearity of \eqref{eq:cva} in $EE$.
+\end{proof}
+The bound requires a \emph{uniform} error: a small RMSE gives no such guarantee, and a small price bias can flip the sign of the net value on many paths. Grid and discretisation errors are separate and not covered. Figure~\ref{fig:eps} shows that the bound holds and is very conservative, because errors largely cancel across scenarios.
+
+\section{Experimental protocol}
+All computations run on the same 4-core machine. The outer simulation ($P=5\,000$ paths, 52 dates, i.e.\ 260\,000 basket states) is generated once per seed; every method then reprices the basket on exactly these states, and vanillas are priced identically. Reported times are wall-clock times of the basket repricing with 4 OpenMP threads; one-off costs (label generation \tGen{}\,s, training \tFit{}\,s for one network) are reported separately. Errors are signed differences to the reference, averaged over \nSeeds{} outer seeds; the uncertainty is the standard deviation of the paired bootstrap of the difference (200 resamples of whole outer paths, identical indices for method and reference). To compare methods \emph{at equal accuracy} we fix relative tolerances of 1\% and 0.1\% on CVA, peak PFE95 and EEPE simultaneously, and for each family of methods report the cheapest setting whose \emph{worst} outer seed meets all three. The network's error also depends on its own training: the calm network is retrained with two further seeds (labels and initialisation) and all three are evaluated on the same paths. The hardware is one 4-core Intel Xeon virtual machine at 2.1\,GHz; GCC 13.3 with \texttt{-O3 -march=native}, OpenMP.
+
+\section{Results}
+\subsection{Verification of the reference}
+Table~\ref{tab:verify} compares the quadrature at two resolutions with a $10^6$-path Monte Carlo on six states, including stressed parameters. The $64^2$ quadrature lies within the 95\% Monte Carlo interval in every case, and the $16^2$ and $64^2$ prices differ by less than $10^{-6}$. In the one-currency limit, the method reproduces Garman--Kohlhagen to \gkAnalytic{} when the currency is the analytically integrated one, but only to \gkQuadSlot{} when it lies in a quadrature direction, because the kink is then not smoothed; this case does not arise for the basket, whose weights are all positive.
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_verify.tex}
+\caption{Reference check, unit notional, single thread. Times per price.}\label{tab:verify}
+\end{table*}
+
+\subsection{Cost and accuracy per price}
+Figure~\ref{fig:bench} and Table~\ref{tab:bench} report single-thread cost against RMSE on validation states. The batched network costs \usNN{}\,$\mu$s per price for an RMSE of \rmseNN{}; the quadrature reaches a similar RMSE (\rmseQuadEight) with $8\times8$ nodes in \usQuadEight{}\,$\mu$s, and nested Monte Carlo needs about \usMcFourK{}\,$\mu$s for \rmseMcFourK. Per price, the network is therefore only a few times faster than the best classical pricer and two orders of magnitude faster than nested Monte Carlo. A Garman--Kohlhagen vanilla costs about \usGK{}\,ns, which is why replacing closed-form vanillas by a network would not pay.
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_bench.pdf}
+\caption{Per-price cost (1 thread) versus RMSE against the reference, on 1\,000 validation states. Labels give $N$ (Monte Carlo) or $n$ (quadrature).}\label{fig:bench}
+\end{figure*}
+
+\subsection{Exposure, PFE and CVA on identical scenarios}
+Table~\ref{tab:base} is the central result. The reference CVA is \CVAref{} USD, with EEPE \EEPEref{} USD and peak PFE95 \PFEref{}m USD (Fig.~\ref{fig:profiles}). The calm network reprices the 260\,000 states in \tNNcalm\,s, \nnVsMcFourK{} times faster than nested MC with 4\,000 paths, with a CVA error of \eCVANNcalm{} USD (\rCVANNcalm\%) and a peak-PFE error of \rPFENNcalm\%. This is less accurate than nested MC with 4\,000 paths (\eCVAMcFourK{} USD), and comparable to nested MC with 250 to 1\,000 paths (\eCVAMcTwoFifty{} and \eCVAMcOneK{} USD), which take \tMcTwoFifty{} and \tMcOneK\,s. The paired bootstrap standard error of the CVA difference is only \seCVANNcalm{} USD: the error is a systematic bias of the network, not simulation noise. The $6\times6$ quadrature takes \tQuadSix\,s, i.e.\ only \nnVsQuadSix{} times the network time, with a CVA error of \eCVAQuadSix{} USD; with $8\times8$ nodes the error drops to \eCVAQuadEight{} USD. Figure~\ref{fig:tve} shows the full time--error frontier: on all three metrics the quadrature curve dominates the network point, and the network sits close to nested Monte Carlo with a few hundred to a thousand inner paths, at a small fraction of its cost.
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_base.tex}
+\caption{Base scenario, mean over \nSeeds{} seeds of the signed error to the reference $\pm$ paired-bootstrap standard deviation. Time: basket repricing of 260\,000 states, 4 threads. f.b.: fallback rate.}\label{tab:base}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_time_vs_error_base.pdf}
+\caption{Time versus absolute error on CVA, peak PFE95 and EEPE (base scenario). Whiskers: paired-bootstrap standard deviation.}\label{fig:tve}
+\end{figure*}
+
+\subsection{Validation: reference, training seeds and time to tolerance}
+The reference is converged: the $32\times32$ and $64\times64$ quadratures give the same CVA, peak PFE and EEPE to $10^{-3}$\,USD, and the independent MC+CV estimator with 1\,000 paths agrees with it within its bootstrap error (Table~\ref{tab:base}). The network is not: retraining it with different seeds moves its CVA bias between \seedCVAmin{} and \seedCVAmax{} USD (Table~\ref{tab:seeds}), whereas the dispersion over outer seeds is a few cents. The network's error is therefore a property of one training run, and must be validated per run. At a 1\% tolerance on all three metrics the network is the fastest option, but only by a factor 1.4--2 over the $6\times6$ quadrature or MC+CV with 64 paths; at 0.1\% only one of the three trained networks qualifies, while both classical pricers still do in about 0.2\,s (Table~\ref{tab:tol}). The one-off training cost is about \tTrainCalm\,s.
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_seeds.tex}
+\caption{Base scenario: errors of three independently trained calm networks against classical pricers (mean over \nSeeds{} outer seeds).}\label{tab:seeds}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_tol_base.tex}
+\caption{Time to tolerance, base scenario, 3 currencies: cheapest setting of each family whose worst outer seed meets the relative tolerance on CVA, peak PFE95 and EEPE simultaneously. Times exclude the network training (\tTrainCalm\,s).}\label{tab:tol}
+\end{table*}
+
+\subsection{Noisy prices bias exposure upwards}\label{sec:jensen}
+Even with an unbiased price estimator, $\mathbb{E}[(V+\eta)^+]\ge(V)^+$ for zero-mean noise $\eta$ (Jensen): noise pushes scenarios across zero and inflates EE \citep{gordy2010nested}. Nested Monte Carlo overstates EEPE by \jensenTwoFifty, \jensenOneK{} and \jensenFourK{} USD with $N=250$, 1\,000 and 4\,000 (Fig.~\ref{fig:jensen}), consistent with a bias decaying like $1/N$. The control variate removes most of it at equal $N$. Deterministic pricers (quadrature, network) have no such bias, only their own approximation error.
+
+\subsection{Historical stress calibrated on ECB data}
+We decompose the historical stress (Table~\ref{tab:ecb}) into a spots-only shock (calm 2019 vols and correlations, spot move to \shockDate), an FX shock (2020 vols, correlations and spot move), a credit-only shock (calm FX, proxy spread $\times2.5$) and the joint scenario. The networks are \emph{not} retrained. Reference CVA rises from \hbCVA{} USD (calm 2019) to \hjCVA{} USD (joint). The credit-only scenario changes CVA without changing any price, so pricer errors only scale with the default probabilities; this isolates the credit channel. In the FX and joint scenarios the GBP and AUD volatilities (15.8\% and 19.0\%) exceed the calm training range (3--15\%): the calm network extrapolates and its CVA error grows to \hfxNNcalm\% and \hjNNcalm\%. The hybrid pricer flags every state, by construction of its rule, and returns the quadrature price; the remaining error is that of the $16^2$ quadrature and the cost is the loss of the speed-up (\hjHybTime\,s instead of \hjNNTime\,s). The informative case is the spots-only shock, with parameters in range: the hybrid falls back on \hsFBcalm\% of the states (\hbFBcalm\% in the calm scenario). The wide network, trained on stressed parameter ranges, keeps the joint CVA error at \hjNNwide\%. Results for the earlier scenario \emph{inspired} by March 2020 (not calibrated) are in the appendix (Table~\ref{tab:stress}).
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_hist.tex}
+\caption{Historical stress (ECB-calibrated FX). CVA errors in \% of the reference CVA; f.b.\ = share of states repriced by quadrature. Calm and joint: mean of \nSeeds{} outer seeds; others: seed 1.}\label{tab:hist}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_hist.pdf}
+\caption{Historical stress: reference CVA, CVA error of the networks without retraining, and fallback rate of the hybrid pricers.}\label{fig:hist}
+\end{figure*}
+
+\subsection{Amortising the training cost}
+Generating labels and training one network costs about \tTrain\,s. Against nested MC with 4\,000 paths it is repaid after \beMcFourK{} exposure runs; against MC+CV with 250 paths after \beCvmcTwoFifty{} runs; against the $6\times6$ and $8\times8$ quadratures only after \beQuadSix{} and \beQuadEight{} runs, while being less accurate than both, so the investment never pays against them (Fig.~\ref{fig:breakeven}).
+
+\section{Dimension study: 3, 5 and 10 currencies}
+A network's inference cost grows slowly with the number of inputs, while tensor quadrature grows as $m^{n-1}$; one may therefore expect a crossover in higher dimension. To test this without fabricating it with a weak competitor, we hold \emph{parameters fixed} at the ECB calibration of 2019 for ten pairs (EUR, GBP, AUD, JPY, CHF, CAD, NZD, SEK, NOK, SGD against USD), so that the network only needs the $n$ log-performances and the time to maturity as inputs (one proxy per calibration). The netting set is a long call on the equally weighted basket of the $n$ currencies (20m USD, 2y) and a short call on each currency (18m USD in total, strike 104\%, 1y); 2\,000 outer paths, 24 monthly dates, 3 seeds. Competitors are the vectorised nested MC, RQMC+CV, RQMC with conditioning and tensor Gauss--Hermite with conditioning. Networks are trained on 100k, 300k and 1M states drawn from the model (spread widened by 1.5), labelled by Monte Carlo with 4\,000 paths. The reference is RQMC+CV with $2^{18}$ points; four independent random shifts agree to within \refcheckMax{} per unit notional at $2^{16}$ points, and at $n=3$ it matches the $64^2$ quadrature (Table~\ref{tab:ndref}).
+
+Table~\ref{tab:ndtol} and Fig.~\ref{fig:nd} give the cheapest setting of each family meeting 1\% and 0.1\% on CVA, peak PFE and EEPE (worst seed); Table~\ref{tab:ndcross} sets the best classical pricer against the best network. At 1\% the answer is the same in every dimension: RQMC with the geometric control variate needs only 64 points and is two to four times faster than one network pass, before any training. At 0.1\% the picture is mixed. With three currencies, conditional quadrature with six nodes and the network take the same time (speed-up \spnThreeTenth, break-even after \benThreeTenth{} runs). With five currencies RQMC+CV still wins with 128 points. With ten currencies RQMC+CV needs 512 points and the network becomes \spnTenTenth{} times faster per run, so the curves do cross, and the training cost (about 31\,s) is recovered after about \benTenTenth{} runs. We regard this crossover as real but fragile, for three reasons. First, the margin is small, comparable to timing variability on a shared virtual machine. Second, the network passes the 0.1\% test only just: its worst relative error over the three metrics and seeds is \nnTenWorst\%, driven by peak PFE, and it is a bias fixed by the training run rather than a sampling error that shrinks with more points. Third, the RQMC sample sizes are powers of two, so the classical time is a step function and the true break-even accuracy lies between 256 and 512 points. Tensor quadrature does suffer from the curse of dimensionality as expected, and plain nested MC is far behind, so the network does beat these two. The modest size of its advantage over RQMC+CV has a specific cause: the geometric basket is an almost perfect control variate for an arithmetic basket of moderately volatile, positively correlated FX rates. Products without such a control variate (path-dependent payoffs, stochastic volatility, early exercise) are where a proxy is more likely to pay off; they are outside the scope of this study.
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_nd_ref.tex}
+\caption{Dimension study: reference metrics (mean of 3 seeds), cost of the reference, and validation RMSE of the networks (unit notional).}\label{tab:ndref}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_nd_tol.tex}
+\caption{Dimension study, time to tolerance (basket repricing of 48\,000 states, 4 threads). Training: label generation plus fit for the network that meets the tolerance.}\label{tab:ndtol}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_nd_cross.tex}
+\caption{Best classical pricer versus best network at each dimension and tolerance (worst of 3 seeds on CVA, peak PFE and EEPE). Speed-up $=t_{\rm cl}/t_{\rm MLP}$; break-even runs $=$ training time$/(t_{\rm cl}-t_{\rm MLP})$, ``never'' when the network is slower.}\label{tab:ndcross}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_nd.pdf}
+\caption{Dimension study: wall time versus worst-seed CVA error (in \% of the reference) for each family; dotted lines: 1\% and 0.1\% tolerances.}\label{fig:nd}
+\end{figure*}
+
+\section{Discussion and limitations}
+For a lognormal FX basket, classical numerics win at equal accuracy: exact conditioning with low-order quadrature at three currencies, and vectorised RQMC with a geometric control variate at five currencies and at ten for the 1\% tolerance. Both are deterministic or nearly so, free of the upward Jensen bias of noisy nested Monte Carlo, and need no training. The neural proxy remains a valid substitute for naive nested Monte Carlo, with CVA errors well below 1\% at a speed-up of about two orders of magnitude, but three caveats emerged: its error is a bias set by the training run and must be validated per run; outside its training domain it degrades quickly, which a domain check can detect but not repair; and against a competitor of comparable engineering effort its advantage shrinks to at most \spnTenTenth$\times$, at 0.1\% and ten currencies only. The study does not show that neural proxies are useless for XVA, only that the case for them must be made on products for which no efficient classical estimator exists.
+
+Limitations: constant rates and volatilities (no local or stochastic volatility); exposure under $\mathbb{Q}$ only; no collateral, margin period of risk or wrong-way risk; an illustrative credit proxy and an assumed spread widening; historical (realised) rather than implied calibration on short windows (44--46 returns), with the resulting estimation uncertainty shown in Table~\ref{tab:ecb}; timings on a single virtual machine. The Student-$t$ copula is implemented and compared statically at equal Kendall's $\tau$, which for elliptical copulas depends only on $\rho$ \citep{demarta2005t}: at $\nu=3$ the at-the-money basket price moves by \copBaseATM{}bp (base) and \copStressATM{}bp (stress) of notional (Fig.~\ref{fig:copula}); a time-consistent dependence structure in the exposure engine is left for future work.
+
+\paragraph{Reproducibility.} Code, configuration files, the ECB data file and scripts are in the accompanying repository. \texttt{reproduce.sh} rebuilds the C++ code, runs the unit tests, recalibrates from the shipped ECB file, reruns every experiment with fixed seeds, regenerates all tables (\LaTeX{} tables and numbers in this paper are produced from the result files, never typed by hand), re-executes the notebook and recompiles this paper in English and French. Software versions, hardware and the data checksum are written to \texttt{out/environment.txt}. All references were checked against a bibliographic database or the publisher's page.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Additional figures and tables}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_bench.tex}
+\caption{Per-price cost and accuracy, single thread, 1\,000 validation states of the calm domain.}\label{tab:bench}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_joint.tex}
+\caption{Joint stress scenario, same layout as Table~\ref{tab:base}.}\label{tab:joint}
+\end{table*}
+\begin{table*}[t]\centering\scriptsize
+\input{generated/tab_stress.tex}
+\caption{Earlier stress scenario \emph{inspired} by March 2020 (illustrative parameters, not calibrated): vols 12/18/20\%, correlations 0.75/0.65/0.65, spot shock EUR $-4\%$, GBP $-12\%$, AUD $-15\%$, spread $\times2.5$. Seed 1 except base and joint (mean of \nSeeds{} seeds). $\Delta$CVA in USD.}\label{tab:stress}
+\end{table*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_stress.pdf}
+\caption{Inspired (non-calibrated) stress: reference CVA, network CVA errors and hybrid fallback rates.}\label{fig:stress}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_ecb_data.pdf}
+\caption{ECB reference rates triangulated into USD pairs (left, calibration windows shaded) and 20-day realised volatility (right).}\label{fig:ecbdata}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_profiles_base.pdf}
+\caption{Base exposure profile (EE, PFE95, ENE, effective EE) and PFE95 error by date.}\label{fig:profiles}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=0.48\textwidth]{fig_jensen.pdf}\hfill
+\includegraphics[width=0.48\textwidth]{fig_breakeven.pdf}
+\caption{Left: EEPE bias of nested Monte Carlo against inner paths. Right: cumulative cost including the one-off training.}\label{fig:jensen}\label{fig:breakeven}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_eps_bound.pdf}
+\caption{Proposition~\ref{prop:eps} in practice: uniform price error $\varepsilon_k$ against the actual EE and PFE95 errors, by date.}\label{fig:eps}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_training.pdf}
+\includegraphics[width=\textwidth]{fig_deltas.pdf}
+\caption{Training curves, out-of-sample price errors and deltas of the calm network.}\label{fig:training}
+\end{figure*}
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{fig_copula.pdf}
+\caption{V2: Student-$t$ minus Gaussian copula price at equal correlation matrix (equal Kendall's $\tau$), $t=0$, $4\cdot10^6$ paths.}\label{fig:copula}
+\end{figure*}
+\end{document}

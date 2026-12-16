@@ -1,0 +1,12 @@
+\begin{tabular}{rlllrrrr}
+\toprule
+$n$ & Tol. & Best classical & MLP & $t_{\rm cl}$ (s) & $t_{\rm MLP}$ (s) & speed-up & break-even runs \\
+\midrule
+3 & 1\% & rqmc\_cv 64 & nn\_100k & 0.005 & 0.020 & 0.26 & never \\
+3 & 0.1\% & quad\_cond 6 & nn\_100k & 0.022 & 0.020 & 1.10 & 12\,564 \\
+5 & 1\% & rqmc\_cv 64 & nn\_100k & 0.006 & 0.022 & 0.27 & never \\
+5 & 0.1\% & rqmc\_cv 128 & nn\_300k & 0.009 & 0.021 & 0.42 & never \\
+10 & 1\% & rqmc\_cv 64 & nn\_100k & 0.008 & 0.021 & 0.38 & never \\
+10 & 0.1\% & rqmc\_cv 512 & nn\_100k & 0.034 & 0.021 & 1.57 & 2\,523 \\
+\bottomrule
+\end{tabular}

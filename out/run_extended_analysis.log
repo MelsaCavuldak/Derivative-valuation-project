@@ -1,0 +1,400 @@
+[hist_base/1] reference        64 :   13.445s
+[hist_base/1] quad              6 :    0.147s
+[hist_base/1] quad              8 :    0.238s
+[hist_base/1] quad             12 :    0.524s
+[hist_base/1] quad             16 :    0.984s
+[hist_base/1] quad             32 :    3.555s
+[hist_base/1] mc              250 :    0.692s
+[hist_base/1] mc             1000 :    2.907s
+[hist_base/1] mc             4000 :   11.425s
+[hist_base/1] mc            16000 :   44.760s
+[hist_base/1] cvmc             64 :    0.213s
+[hist_base/1] cvmc            250 :    0.797s
+[hist_base/1] cvmc           1000 :    3.002s
+[hist_base/1] nn_calm           0 :    0.101s
+    fallback reasons: box 0, support 3, bounds 463 of 260000
+[hist_base/1] hybrid_calm      16 :    0.113s
+    fallback rate 0.18%
+[hist_base/1] nn_wide           0 :    0.107s
+    fallback reasons: box 0, support 3, bounds 8463 of 260000
+[hist_base/1] hybrid_wide      16 :    0.148s
+    fallback rate 3.26%
+[hist_base/1] nn_calm_seed2      0 :    0.107s
+[hist_base/1] nn_calm_seed3      0 :    0.109s
+[hist_base/2] reference        64 :   13.732s
+[hist_base/2] quad              6 :    0.147s
+[hist_base/2] quad              8 :    0.259s
+[hist_base/2] quad             12 :    0.560s
+[hist_base/2] quad             16 :    0.999s
+[hist_base/2] quad             32 :    3.783s
+[hist_base/2] mc              250 :    0.693s
+[hist_base/2] mc             1000 :    2.844s
+[hist_base/2] mc             4000 :   11.496s
+[hist_base/2] mc            16000 :   44.611s
+[hist_base/2] cvmc             64 :    0.222s
+[hist_base/2] cvmc            250 :    0.831s
+[hist_base/2] cvmc           1000 :    3.126s
+[hist_base/2] nn_calm           0 :    0.106s
+    fallback reasons: box 0, support 3, bounds 443 of 260000
+[hist_base/2] hybrid_calm      16 :    0.112s
+    fallback rate 0.17%
+[hist_base/2] nn_wide           0 :    0.107s
+    fallback reasons: box 0, support 3, bounds 8031 of 260000
+[hist_base/2] hybrid_wide      16 :    0.143s
+    fallback rate 3.09%
+[hist_base/2] nn_calm_seed2      0 :    0.111s
+[hist_base/2] nn_calm_seed3      0 :    0.107s
+[hist_base/3] reference        64 :   13.816s
+[hist_base/3] quad              6 :    0.160s
+[hist_base/3] quad              8 :    0.271s
+[hist_base/3] quad             12 :    0.549s
+[hist_base/3] quad             16 :    0.986s
+[hist_base/3] quad             32 :    3.584s
+[hist_base/3] mc              250 :    0.726s
+[hist_base/3] mc             1000 :    2.798s
+[hist_base/3] mc             4000 :   11.296s
+[hist_base/3] mc            16000 :   44.635s
+[hist_base/3] cvmc             64 :    0.204s
+[hist_base/3] cvmc            250 :    0.805s
+[hist_base/3] cvmc           1000 :    3.147s
+[hist_base/3] nn_calm           0 :    0.108s
+    fallback reasons: box 0, support 0, bounds 419 of 260000
+[hist_base/3] hybrid_calm      16 :    0.114s
+    fallback rate 0.16%
+[hist_base/3] nn_wide           0 :    0.107s
+    fallback reasons: box 0, support 0, bounds 7972 of 260000
+[hist_base/3] hybrid_wide      16 :    0.141s
+    fallback rate 3.07%
+[hist_base/3] nn_calm_seed2      0 :    0.108s
+[hist_base/3] nn_calm_seed3      0 :    0.107s
+[hist_joint/1] reference        64 :   13.319s
+[hist_joint/1] quad              6 :    0.154s
+[hist_joint/1] quad              8 :    0.260s
+[hist_joint/1] quad             12 :    0.579s
+[hist_joint/1] quad             16 :    0.966s
+[hist_joint/1] quad             32 :    3.477s
+[hist_joint/1] mc              250 :    0.734s
+[hist_joint/1] mc             1000 :    2.852s
+[hist_joint/1] mc             4000 :   11.422s
+[hist_joint/1] mc            16000 :   45.319s
+[hist_joint/1] cvmc             64 :    0.209s
+[hist_joint/1] cvmc            250 :    0.734s
+[hist_joint/1] cvmc           1000 :    3.232s
+[hist_joint/1] nn_calm           0 :    0.109s
+    fallback reasons: box 260000, support 0, bounds 0 of 260000
+[hist_joint/1] hybrid_calm      16 :    1.060s
+    fallback rate 100.00%
+[hist_joint/1] nn_wide           0 :    0.108s
+    fallback reasons: box 0, support 5612, bounds 1047 of 260000
+[hist_joint/1] hybrid_wide      16 :    0.137s
+    fallback rate 2.56%
+[hist_joint/1] nn_calm_seed2      0 :    0.107s
+[hist_joint/1] nn_calm_seed3      0 :    0.108s
+[hist_joint/2] reference        64 :   13.539s
+[hist_joint/2] quad              6 :    0.165s
+[hist_joint/2] quad              8 :    0.276s
+[hist_joint/2] quad             12 :    0.609s
+[hist_joint/2] quad             16 :    1.017s
+[hist_joint/2] quad             32 :    3.721s
+[hist_joint/2] mc              250 :    0.750s
+[hist_joint/2] mc             1000 :    2.948s
+[hist_joint/2] mc             4000 :   11.604s
+[hist_joint/2] mc            16000 :   45.320s
+[hist_joint/2] cvmc             64 :    0.220s
+[hist_joint/2] cvmc            250 :    0.792s
+[hist_joint/2] cvmc           1000 :    3.207s
+[hist_joint/2] nn_calm           0 :    0.108s
+    fallback reasons: box 260000, support 0, bounds 0 of 260000
+[hist_joint/2] hybrid_calm      16 :    1.140s
+    fallback rate 100.00%
+[hist_joint/2] nn_wide           0 :    0.108s
+    fallback reasons: box 0, support 5699, bounds 1006 of 260000
+[hist_joint/2] hybrid_wide      16 :    0.140s
+    fallback rate 2.58%
+[hist_joint/2] nn_calm_seed2      0 :    0.115s
+[hist_joint/2] nn_calm_seed3      0 :    0.108s
+[hist_joint/3] reference        64 :   13.693s
+[hist_joint/3] quad              6 :    0.168s
+[hist_joint/3] quad              8 :    0.282s
+[hist_joint/3] quad             12 :    0.583s
+[hist_joint/3] quad             16 :    1.015s
+[hist_joint/3] quad             32 :    3.622s
+[hist_joint/3] mc              250 :    0.737s
+[hist_joint/3] mc             1000 :    2.888s
+[hist_joint/3] mc             4000 :   11.244s
+[hist_joint/3] mc            16000 :   44.956s
+[hist_joint/3] cvmc             64 :    0.218s
+[hist_joint/3] cvmc            250 :    0.750s
+[hist_joint/3] cvmc           1000 :    3.136s
+[hist_joint/3] nn_calm           0 :    0.111s
+    fallback reasons: box 260000, support 0, bounds 0 of 260000
+[hist_joint/3] hybrid_calm      16 :    1.127s
+    fallback rate 100.00%
+[hist_joint/3] nn_wide           0 :    0.107s
+    fallback reasons: box 0, support 5529, bounds 1032 of 260000
+[hist_joint/3] hybrid_wide      16 :    0.137s
+    fallback rate 2.52%
+[hist_joint/3] nn_calm_seed2      0 :    0.104s
+[hist_joint/3] nn_calm_seed3      0 :    0.108s
+[hist_spot/1] reference        64 :   15.141s
+[hist_spot/1] quad              6 :    0.166s
+[hist_spot/1] quad              8 :    0.294s
+[hist_spot/1] quad             12 :    0.629s
+[hist_spot/1] quad             16 :    1.092s
+[hist_spot/1] quad             32 :    4.013s
+[hist_spot/1] mc              250 :    0.700s
+[hist_spot/1] mc             1000 :    2.886s
+[hist_spot/1] mc             4000 :   11.145s
+[hist_spot/1] mc            16000 :   44.736s
+[hist_spot/1] cvmc             64 :    0.220s
+[hist_spot/1] cvmc            250 :    0.842s
+[hist_spot/1] cvmc           1000 :    3.278s
+[hist_spot/1] nn_calm           0 :    0.109s
+    fallback reasons: box 0, support 17798, bounds 214 of 260000
+[hist_spot/1] hybrid_calm      16 :    0.184s
+    fallback rate 6.93%
+[hist_spot/1] nn_wide           0 :    0.109s
+    fallback reasons: box 0, support 17798, bounds 6381 of 260000
+[hist_spot/1] hybrid_wide      16 :    0.213s
+    fallback rate 9.30%
+[hist_spot/1] nn_calm_seed2      0 :    0.107s
+[hist_spot/1] nn_calm_seed3      0 :    0.108s
+[hist_fx/1] reference        64 :   13.578s
+[hist_fx/1] quad              6 :    0.165s
+[hist_fx/1] quad              8 :    0.263s
+[hist_fx/1] quad             12 :    0.584s
+[hist_fx/1] quad             16 :    1.011s
+[hist_fx/1] quad             32 :    3.610s
+[hist_fx/1] mc              250 :    0.743s
+[hist_fx/1] mc             1000 :    2.798s
+[hist_fx/1] mc             4000 :   11.559s
+[hist_fx/1] mc            16000 :   44.093s
+[hist_fx/1] cvmc             64 :    0.206s
+[hist_fx/1] cvmc            250 :    0.836s
+[hist_fx/1] cvmc           1000 :    3.113s
+[hist_fx/1] nn_calm           0 :    0.115s
+    fallback reasons: box 260000, support 0, bounds 0 of 260000
+[hist_fx/1] hybrid_calm      16 :    1.083s
+    fallback rate 100.00%
+[hist_fx/1] nn_wide           0 :    0.111s
+    fallback reasons: box 0, support 5612, bounds 1047 of 260000
+[hist_fx/1] hybrid_wide      16 :    0.139s
+    fallback rate 2.56%
+[hist_fx/1] nn_calm_seed2      0 :    0.133s
+[hist_fx/1] nn_calm_seed3      0 :    0.108s
+[hist_spread/1] reference        64 :   13.519s
+[hist_spread/1] quad              6 :    0.150s
+[hist_spread/1] quad              8 :    0.256s
+[hist_spread/1] quad             12 :    0.556s
+[hist_spread/1] quad             16 :    0.947s
+[hist_spread/1] quad             32 :    3.736s
+[hist_spread/1] mc              250 :    0.718s
+[hist_spread/1] mc             1000 :    2.882s
+[hist_spread/1] mc             4000 :   11.312s
+[hist_spread/1] mc            16000 :   44.910s
+[hist_spread/1] cvmc             64 :    0.217s
+[hist_spread/1] cvmc            250 :    0.789s
+[hist_spread/1] cvmc           1000 :    2.933s
+[hist_spread/1] nn_calm           0 :    0.116s
+    fallback reasons: box 0, support 3, bounds 463 of 260000
+[hist_spread/1] hybrid_calm      16 :    0.115s
+    fallback rate 0.18%
+[hist_spread/1] nn_wide           0 :    0.110s
+    fallback reasons: box 0, support 3, bounds 8463 of 260000
+[hist_spread/1] hybrid_wide      16 :    0.144s
+    fallback rate 3.26%
+[hist_spread/1] nn_calm_seed2      0 :    0.107s
+[hist_spread/1] nn_calm_seed3      0 :    0.107s
+[n=3] refcheck written (historical (ECB, config/hist_market10.txt) market)
+[n=3 100k] labels 8.8s, fit 16.8s, val RMSE 9.97e-05
+[n=3 300k] labels 30.2s, fit 54.5s, val RMSE 3.50e-05
+[n=3 1m] labels 88.8s, fit 172.3s, val RMSE 1.66e-05
+[n=3 s=1] reference   262144 :   15.917s
+[n=3 s=1] mc             256 :    0.010s
+[n=3 s=1] mc            1024 :    0.035s
+[n=3 s=1] mc            4096 :    0.138s
+[n=3 s=1] mc           16384 :    0.541s
+[n=3 s=1] rqmc_cv         64 :    0.005s
+[n=3 s=1] rqmc_cv        256 :    0.014s
+[n=3 s=1] rqmc_cv       1024 :    0.051s
+[n=3 s=1] rqmc_cv       4096 :    0.207s
+[n=3 s=1] rqmc_cond       16 :    0.011s
+[n=3 s=1] rqmc_cond       64 :    0.042s
+[n=3 s=1] rqmc_cond      256 :    0.173s
+[n=3 s=1] rqmc_cond     1024 :    0.678s
+[n=3 s=1] quad_cond        4 :    0.013s
+[n=3 s=1] quad_cond        6 :    0.023s
+[n=3 s=1] quad_cond        8 :    0.043s
+[n=3 s=1] quad_cond       12 :    0.087s
+[n=3 s=1] nn_100k            :    0.022s
+[n=3 s=1] nn_300k            :    0.020s
+[n=3 s=1] nn_1m              :    0.020s
+[n=3 s=1] reference CVA 15944.6, EEPE 594770, peak PFE 2762465 (historical (ECB, config/hist_market10.txt) market)
+[n=3 s=2] reference   262144 :   15.767s
+[n=3 s=2] mc             256 :    0.010s
+[n=3 s=2] mc            1024 :    0.038s
+[n=3 s=2] mc            4096 :    0.143s
+[n=3 s=2] mc           16384 :    0.555s
+[n=3 s=2] rqmc_cv         64 :    0.005s
+[n=3 s=2] rqmc_cv        256 :    0.014s
+[n=3 s=2] rqmc_cv       1024 :    0.050s
+[n=3 s=2] rqmc_cv       4096 :    0.191s
+[n=3 s=2] rqmc_cond       16 :    0.011s
+[n=3 s=2] rqmc_cond       64 :    0.042s
+[n=3 s=2] rqmc_cond      256 :    0.168s
+[n=3 s=2] rqmc_cond     1024 :    0.672s
+[n=3 s=2] quad_cond        4 :    0.010s
+[n=3 s=2] quad_cond        6 :    0.022s
+[n=3 s=2] quad_cond        8 :    0.039s
+[n=3 s=2] quad_cond       12 :    0.087s
+[n=3 s=2] nn_100k            :    0.020s
+[n=3 s=2] nn_300k            :    0.020s
+[n=3 s=2] nn_1m              :    0.020s
+[n=3 s=2] reference CVA 16005.4, EEPE 600695, peak PFE 2759129 (historical (ECB, config/hist_market10.txt) market)
+[n=3 s=3] reference   262144 :   16.034s
+[n=3 s=3] mc             256 :    0.010s
+[n=3 s=3] mc            1024 :    0.037s
+[n=3 s=3] mc            4096 :    0.139s
+[n=3 s=3] mc           16384 :    0.553s
+[n=3 s=3] rqmc_cv         64 :    0.005s
+[n=3 s=3] rqmc_cv        256 :    0.015s
+[n=3 s=3] rqmc_cv       1024 :    0.055s
+[n=3 s=3] rqmc_cv       4096 :    0.187s
+[n=3 s=3] rqmc_cond       16 :    0.011s
+[n=3 s=3] rqmc_cond       64 :    0.041s
+[n=3 s=3] rqmc_cond      256 :    0.168s
+[n=3 s=3] rqmc_cond     1024 :    0.676s
+[n=3 s=3] quad_cond        4 :    0.012s
+[n=3 s=3] quad_cond        6 :    0.023s
+[n=3 s=3] quad_cond        8 :    0.040s
+[n=3 s=3] quad_cond       12 :    0.085s
+[n=3 s=3] nn_100k            :    0.019s
+[n=3 s=3] nn_300k            :    0.019s
+[n=3 s=3] nn_1m              :    0.020s
+[n=3 s=3] reference CVA 16010.6, EEPE 595139, peak PFE 2908700 (historical (ECB, config/hist_market10.txt) market)
+[n=5] refcheck written (historical (ECB, config/hist_market10.txt) market)
+[n=5 100k] labels 5.8s, fit 17.8s, val RMSE 1.04e-04
+[n=5 300k] labels 17.0s, fit 53.6s, val RMSE 3.43e-05
+[n=5 1m] labels 56.6s, fit 179.1s, val RMSE 1.65e-05
+[n=5 s=1] reference   262144 :   18.737s
+[n=5 s=1] mc             256 :    0.011s
+[n=5 s=1] mc            1024 :    0.037s
+[n=5 s=1] mc            4096 :    0.158s
+[n=5 s=1] mc           16384 :    0.614s
+[n=5 s=1] rqmc_cv         64 :    0.006s
+[n=5 s=1] rqmc_cv        256 :    0.018s
+[n=5 s=1] rqmc_cv       1024 :    0.064s
+[n=5 s=1] rqmc_cv       4096 :    0.212s
+[n=5 s=1] rqmc_cond       16 :    0.010s
+[n=5 s=1] rqmc_cond       64 :    0.038s
+[n=5 s=1] rqmc_cond      256 :    0.160s
+[n=5 s=1] rqmc_cond     1024 :    0.675s
+[n=5 s=1] quad_cond        3 :    0.048s
+[n=5 s=1] quad_cond        4 :    0.160s
+[n=5 s=1] quad_cond        6 :    0.770s
+[n=5 s=1] nn_100k            :    0.021s
+[n=5 s=1] nn_300k            :    0.023s
+[n=5 s=1] nn_1m              :    0.020s
+[n=5 s=1] reference CVA 15648.5, EEPE 593717, peak PFE 2440207 (historical (ECB, config/hist_market10.txt) market)
+[n=5 s=2] reference   262144 :   18.515s
+[n=5 s=2] mc             256 :    0.013s
+[n=5 s=2] mc            1024 :    0.044s
+[n=5 s=2] mc            4096 :    0.149s
+[n=5 s=2] mc           16384 :    0.620s
+[n=5 s=2] rqmc_cv         64 :    0.005s
+[n=5 s=2] rqmc_cv        256 :    0.015s
+[n=5 s=2] rqmc_cv       1024 :    0.055s
+[n=5 s=2] rqmc_cv       4096 :    0.211s
+[n=5 s=2] rqmc_cond       16 :    0.011s
+[n=5 s=2] rqmc_cond       64 :    0.045s
+[n=5 s=2] rqmc_cond      256 :    0.176s
+[n=5 s=2] rqmc_cond     1024 :    0.689s
+[n=5 s=2] quad_cond        3 :    0.047s
+[n=5 s=2] quad_cond        4 :    0.144s
+[n=5 s=2] quad_cond        6 :    0.724s
+[n=5 s=2] nn_100k            :    0.020s
+[n=5 s=2] nn_300k            :    0.020s
+[n=5 s=2] nn_1m              :    0.021s
+[n=5 s=2] reference CVA 15705.6, EEPE 587388, peak PFE 2452315 (historical (ECB, config/hist_market10.txt) market)
+[n=5 s=3] reference   262144 :   18.821s
+[n=5 s=3] mc             256 :    0.010s
+[n=5 s=3] mc            1024 :    0.037s
+[n=5 s=3] mc            4096 :    0.146s
+[n=5 s=3] mc           16384 :    0.606s
+[n=5 s=3] rqmc_cv         64 :    0.005s
+[n=5 s=3] rqmc_cv        256 :    0.016s
+[n=5 s=3] rqmc_cv       1024 :    0.054s
+[n=5 s=3] rqmc_cv       4096 :    0.217s
+[n=5 s=3] rqmc_cond       16 :    0.010s
+[n=5 s=3] rqmc_cond       64 :    0.042s
+[n=5 s=3] rqmc_cond      256 :    0.172s
+[n=5 s=3] rqmc_cond     1024 :    0.667s
+[n=5 s=3] quad_cond        3 :    0.046s
+[n=5 s=3] quad_cond        4 :    0.148s
+[n=5 s=3] quad_cond        6 :    0.720s
+[n=5 s=3] nn_100k            :    0.019s
+[n=5 s=3] nn_300k            :    0.019s
+[n=5 s=3] nn_1m              :    0.019s
+[n=5 s=3] reference CVA 15352.3, EEPE 587620, peak PFE 2451041 (historical (ECB, config/hist_market10.txt) market)
+[n=10] refcheck written (historical (ECB, config/hist_market10.txt) market)
+[n=10 100k] labels 11.7s, fit 19.0s, val RMSE 1.42e-04
+[n=10 300k] labels 34.0s, fit 55.5s, val RMSE 6.11e-05
+[n=10 1m] labels 115.2s, fit 185.9s, val RMSE 2.81e-05
+[n=10 s=1] reference   262144 :   21.670s
+[n=10 s=1] mc             256 :    0.014s
+[n=10 s=1] mc            1024 :    0.052s
+[n=10 s=1] mc            4096 :    0.195s
+[n=10 s=1] mc           16384 :    0.901s
+[n=10 s=1] rqmc_cv         64 :    0.008s
+[n=10 s=1] rqmc_cv        256 :    0.020s
+[n=10 s=1] rqmc_cv       1024 :    0.068s
+[n=10 s=1] rqmc_cv       4096 :    0.248s
+[n=10 s=1] rqmc_cond       16 :    0.009s
+[n=10 s=1] rqmc_cond       64 :    0.033s
+[n=10 s=1] rqmc_cond      256 :    0.145s
+[n=10 s=1] rqmc_cond     1024 :    0.588s
+[n=10 s=1] quad_cond        2 :    0.244s
+[n=10 s=1] quad_cond        3 :    8.373s
+[n=10 s=1] nn_100k            :    0.021s
+[n=10 s=1] nn_300k            :    0.021s
+[n=10 s=1] nn_1m              :    0.021s
+[n=10 s=1] reference CVA 13478.1, EEPE 493518, peak PFE 2564853 (historical (ECB, config/hist_market10.txt) market)
+[n=10 s=2] reference   262144 :   21.841s
+[n=10 s=2] mc             256 :    0.015s
+[n=10 s=2] mc            1024 :    0.057s
+[n=10 s=2] mc            4096 :    0.212s
+[n=10 s=2] mc           16384 :    0.814s
+[n=10 s=2] rqmc_cv         64 :    0.008s
+[n=10 s=2] rqmc_cv        256 :    0.020s
+[n=10 s=2] rqmc_cv       1024 :    0.066s
+[n=10 s=2] rqmc_cv       4096 :    0.250s
+[n=10 s=2] rqmc_cond       16 :    0.009s
+[n=10 s=2] rqmc_cond       64 :    0.033s
+[n=10 s=2] rqmc_cond      256 :    0.145s
+[n=10 s=2] rqmc_cond     1024 :    0.586s
+[n=10 s=2] quad_cond        2 :    0.241s
+[n=10 s=2] quad_cond        3 :    8.343s
+[n=10 s=2] nn_100k            :    0.020s
+[n=10 s=2] nn_300k            :    0.019s
+[n=10 s=2] nn_1m              :    0.019s
+[n=10 s=2] reference CVA 13436.1, EEPE 487971, peak PFE 2592474 (historical (ECB, config/hist_market10.txt) market)
+[n=10 s=3] reference   262144 :   21.825s
+[n=10 s=3] mc             256 :    0.013s
+[n=10 s=3] mc            1024 :    0.050s
+[n=10 s=3] mc            4096 :    0.197s
+[n=10 s=3] mc           16384 :    0.785s
+[n=10 s=3] rqmc_cv         64 :    0.009s
+[n=10 s=3] rqmc_cv        256 :    0.021s
+[n=10 s=3] rqmc_cv       1024 :    0.067s
+[n=10 s=3] rqmc_cv       4096 :    0.254s
+[n=10 s=3] rqmc_cond       16 :    0.009s
+[n=10 s=3] rqmc_cond       64 :    0.034s
+[n=10 s=3] rqmc_cond      256 :    0.146s
+[n=10 s=3] rqmc_cond     1024 :    0.586s
+[n=10 s=3] quad_cond        2 :    0.240s
+[n=10 s=3] quad_cond        3 :    8.280s
+[n=10 s=3] nn_100k            :    0.021s
+[n=10 s=3] nn_300k            :    0.021s
+[n=10 s=3] nn_1m              :    0.021s
+[n=10 s=3] reference CVA 13707.3, EEPE 495631, peak PFE 2621590 (historical (ECB, config/hist_market10.txt) market)
+ALLDONE
