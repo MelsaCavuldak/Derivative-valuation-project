@@ -123,10 +123,6 @@ Further validation across different market regimes and implied market parameters
 - LaTeX: research paper and mathematical documentation.
 - ECB historical data: FX market parameter estimation.
 
-## 9. Repository structure
-## 10. Getting started
-(identiques au README actuel)
-
 ## Author
 
 Melsa Cavuldak
